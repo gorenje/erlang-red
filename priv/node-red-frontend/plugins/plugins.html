@@ -715,6 +715,20 @@ function runWorkspaceAsTest(flowid, remotely=undefined) {
   }
 
   if (flowid) {
+    // First clear all status messsages on nodes in the flow to be tested.
+    // Code inspired from the Node-RED status update handler
+    // https://github.com/node-red/node-red/blob/cb41af94cd1e0bece24280e49b846ec5d6e85e47/packages/node_modules/%40node-red/editor-client/src/js/red.js#L579-L591
+    // for all nodes in the flow to be tested, who have a status value, that isn't blank ... blank the status
+    // and redraw the node on the workspace.
+    RED.nodes.eachNode((nde) => {
+      if (nde.z == flowid && nde.status && Object.keys(nde.status).length !== 0) {
+        nde.status = {}
+        nde.dirtyStatus = true;
+        nde.dirty = true;
+        RED.view.redrawStatus(nde);
+      }
+    })
+
     $.ajax({
       url: urlEndpoint(`UnitTesting/${flowid}/testworkspace`, remotely),
       type: "POST",
