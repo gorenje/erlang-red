@@ -45,7 +45,7 @@
         "plugins": [],
         "runtime": false,
         "user": false,
-        "version": "1.3.2"
+        "version": "1.3.3-rc2"
     },
     {
         "editor": true,

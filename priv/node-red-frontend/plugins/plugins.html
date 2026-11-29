@@ -2499,29 +2499,76 @@ var initSidebarComparePullPush = () => {
         obtainFhbToken(globalYourConfigNode, (token) => {
             $('#func-sidebar-flowhub-pull-spinner').show()
             flowHubPullUpdateFlows((lst) => { dirList.treeList('data', lst) }, token);
-        })
+        });
 
-        let toClip = (cont) => {
-            if (RED.clipboard.copyText(cont)) {
-                RED.notify("copied docu link to clipboard", { timeout: 2000 })
-            }
-            return true
+        (function(){
+    let toClip = (cont, type, label) => {
+        if (RED.clipboard.copyText(cont)) {
+            RED.notify(`copied ${type} link to clipboard for <b>${label}</b>`, 
+              {timeout: 2000, type: type == "group" ? "info" : "success"})
         }
+        return true
+    }
 
-        // a click in the comparison svg iframe generates a docu link here
-        window.onmessage = (e) => {
-            if (e.data.msg == "svg-node-click") {
-                let nde = RED.nodes.node(e.data.nodeid)
-                if (nde) {
-                    let lbl = RED.utils.getNodeLabel(nde, nde.id)
-                    if (nde.type == "group") {
-                        toClip(`<a class="ahl-group-only" data-ids="${nde.id}">${lbl}</a>`)
-                    } else {
-                        toClip(`<a class="ahl-node-only" data-ids="${nde.id}">${lbl}</a>`)
-                    }
+    // a click in the comparison svg iframe generates a docu link here
+    window.onmessage = (e) => {
+        if (e.data.msg == "svg-group-click") {
+            let grp = RED.nodes.group(e.data.groupid)
+            if (grp) {
+                let lbl = RED.utils.getNodeLabel(grp, grp.id)
+                if (grp.type == "group") {
+                    toClip(`<a class="ahl-group-only" data-ids="${grp.id}">${lbl}</a>`, "group", lbl)
+                } else {
+                    toClip(`<a class="ahl-node-only" data-ids="${grp.id}">${lbl}</a>`, "node", lbl)
                 }
             }
         }
+
+        if (e.data.msg == "svg-node-click") {
+            let nde = RED.nodes.node(e.data.nodeid)
+            if (nde) {
+                let lbl = RED.utils.getNodeLabel(nde, nde.id)
+                if (nde.type == "group") {
+                    toClip(`<a class="ahl-group-only" data-ids="${nde.id}">${lbl}</a>`, "group", lbl)
+                } else {
+                    toClip(`<a class="ahl-node-only" data-ids="${nde.id}">${lbl}</a>`, "node", lbl)
+                }
+            }
+        }
+    }
+})();
+        
+        (function(){
+    let updateFlowHubLinksInTheHelpPanel = () => {
+        let handleGroupOfThings = (ndsOrGrps) => {
+            if (ndsOrGrps.length == 1) {
+                RED.view.reveal(ndsOrGrps[0].id)
+            } else {
+                RED.view.select({ nodes: ndsOrGrps })
+            }
+            return false
+        }
+
+        $('.red-ui-help').find('a.ahl-link-node').click(d => {
+            d?.preventDefault()
+            return handleGroupOfThings($(d.currentTarget).data("ids").split(",").map(d => d.trim()).map(d => RED.nodes.node(d)))
+        }).prop('href', "#").css('color', '#e17979 !important')
+
+        $('.red-ui-help').find('a.ahl-node-only').click(d => {
+            d?.preventDefault()
+            return handleGroupOfThings($(d.currentTarget).data("ids").split(",").map(d => d.trim()).map(d => RED.nodes.node(d)))
+        }).prop('href', "#").css('color', '#e17979 !important')
+
+        $('.red-ui-help').find('a.ahl-group-only').click(d => {
+            d?.preventDefault()
+            return handleGroupOfThings($(d.currentTarget).data("ids").split(",").map(d => d.trim()).map(d => RED.nodes.group(d)))
+        }).prop('href', "#").css('color', '#e17979 !important')
+    }
+
+    RED.events.on('view:selection-changed', updateFlowHubLinksInTheHelpPanel);
+    RED.events.on("flows:change", (d) => { if (d) { setTimeout( updateFlowHubLinksInTheHelpPanel, 500) }});
+})();
+
 
         // drag&drop support from the listing of flows. 
 let customDropHandler = (event) => {
