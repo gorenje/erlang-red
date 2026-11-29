@@ -213,11 +213,18 @@ get_websocket_name() ->
 websocket_name_from_request(Req) ->
     Cookies = cowboy_req:parse_cookies(Req),
 
-    case lists:keyfind(<<"wsname">>, 1, Cookies) of
-        {<<"wsname">>, WsName} ->
-            binary_to_atom(WsName);
-        _ ->
-            none
+    %% grab the websocket names and check their existence, if they don't
+    %% exist, don't return them. Only websocket names that point to running
+    %% processes are returned and then only the first one.
+    case
+        [
+            WsN
+         || {<<"wsname">>, WsN} <- Cookies,
+            whereis(binary_to_atom(WsN)) =/= undefined
+        ]
+    of
+        [WsName | _] -> binary_to_atom(WsName);
+        [] -> none
     end.
 
 %%
