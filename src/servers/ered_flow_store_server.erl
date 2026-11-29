@@ -167,10 +167,7 @@ handle_info({store_main_flow, FlowData}, State) ->
         ok ->
             ignore_all_went_well;
         R ->
-            io:format(
-                "FILE SAVING FAILED: ~s --> ~p~n",
-                [DestFileName, R]
-            )
+            io:format("FLOW SAVING FAILED: ~s --> ~p~n", [DestFileName, R])
     end,
 
     {noreply, State};

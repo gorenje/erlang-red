@@ -24,11 +24,21 @@ start(NodeDef, _WsName) ->
 handle_event(_, NodeDef) ->
     NodeDef.
 
+%%
+%%
 handle_msg({incoming, #{'_ws' := WsName} = Msg}, NodeDef) ->
-    WsName ! {client_code_exec, NodeDef, Msg},
+    send_if_up(WsName, whereis(WsName), {client_code_exec, NodeDef, Msg}),
     {handled, NodeDef, dont_send_complete_msg};
 handle_msg({client_code, Msg}, NodeDef) ->
     send_msg_to_connected_nodes(NodeDef, Msg),
     {handled, NodeDef, Msg};
 handle_msg(_, NodeDef) ->
     {unhandled, NodeDef}.
+
+%%
+%% Helpers
+%%
+send_if_up(_WsName, undefined, _) ->
+    ignored;
+send_if_up(WsName, _Ignore, MsgToSend) ->
+    WsName ! MsgToSend.

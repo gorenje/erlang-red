@@ -133,6 +133,7 @@ app-start:
 app-start-loop:
 	while [ 1 ] ; do make -s app-start ; done
 
+## rebar3 help eunit
 eunit-test:
 	rebar3 eunit
 
