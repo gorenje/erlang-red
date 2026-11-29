@@ -188,7 +188,9 @@ do_set_value(Prop, Value, <<"msg">>, Msg, _NodeDef) ->
         {ok, Val, _} ->
             set_prop_value(Prop, Val, Msg);
         _ ->
-            set_prop_value(Prop, <<>>, Msg)
+            %% ignore missing values and don't set the corresponding
+            %% property with a "default" empty value.
+            Msg
     end;
 do_set_value(Prop, Value, <<"bin">>, Msg, NodeDef) ->
     case jsbuffer_to_binary(Value) of
