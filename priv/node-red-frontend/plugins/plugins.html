@@ -1067,6 +1067,22 @@ $('#node-input-unittestingpull-sb-refresh-list-but').on('click', function (e) {
       $('#unittestingpull-sb-view-flow-link').hide()
       setTimeout(() => {
         dirList.treeList('data', lst)
+
+        // make the listing draggable and trigger an event when refresh has completed to update li elements
+        setTimeout(() => {
+          $('#node-input-unittestingpull-sb-target-container-div').find('li').prop("draggable", true)
+          $('#node-input-unittestingpull-sb-target-container-div').find('li').off("dragstart")
+          // also support groupings of flows.
+          $('#node-input-unittestingpull-sb-target-container-div').find('li').on("dragstart", (event) => {
+            // the drop event is captured by the flowhub node package - if installed, if not, then
+            // nothing happens.
+            event.originalEvent.dataTransfer.setData("text/x-flowhub-json", JSON.stringify({
+              type: "flowhubpull",
+              id: $(event.target).find('.red-ui-treeList-sublabel-text').map((i, d) => $(d).text()),
+              name: $(event.target).find('.red-ui-treeList-label-text').map((i, d) => $(d).text())
+            }));
+          });
+        }, 500)  
       }, 150)
     }, undefined);
   }, 150);
