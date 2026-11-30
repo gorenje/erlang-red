@@ -16680,6 +16680,36 @@ Used to define a state machine diagram.
          $('#flowhubpull-dialog-import-opt-current').removeClass('selected')
          $('#flowhubpull-dialog-import-opt-new').addClass('selected')
        })
+
+       $('#flowhub-pull-panel-tokenlist').on('change', (e) => {
+        let newTokenName = $('#flowhub-pull-panel-tokenlist').val()
+
+        let cfgNodes = []
+
+        RED.nodes.eachConfig(function(configNode) {
+          if (configNode.type === 'FlowHubCfg') {
+            cfgNodes.push(configNode)
+          }
+        });
+
+        if (cfgNodes.length > 0) {
+          cfgNodes[0].tokens.forEach( tkn => {
+            if (tkn.name == newTokenName) {
+              $($($('#node-input-flowhubpush-token-list').find(`[data-token="${tkn.val}"]`)).find('a.flowhubpush-token-select-link')).trigger('click')
+            }
+          })
+        }
+       })
+
+       RED.nodes.eachConfig(function(configNode) {
+        if (configNode.type === 'FlowHubCfg') {
+          let selectedNodeVal = configNode.apiToken;
+          configNode.tokens.forEach(tkn => {
+            let isSelected = selectedNodeVal == tkn.val ? "selected" : ""
+            $('#flowhub-pull-panel-tokenlist').append(`<option val='${tkn.name}' ${isSelected}>${tkn.name}</option>`)
+          })
+        }
+       })
      },
 
      oneditcancel: function() {
@@ -16725,11 +16755,12 @@ Used to define a state machine diagram.
         <button id="node-input-refresh-list-but"
                 class="red-ui-button"><i class="fa fa-refresh"></i> Refresh Flow List</button>
         <img class='hide' id="node-input-flowhub-pull-spinner" src='red/images/spin.svg'/>
+        <select id="flowhub-pull-panel-tokenlist"></select>
     </div>
 
     <div class="form-row"
-         style="position: relative; min-height: 100px">
-        <div style="position: absolute; top: -30px; right: 0px;">
+         style="position: relative; min-height: 100px; padding-top: 30px;">
+        <div style="position: absolute; top: 0px; right: 0px;">
             <input type="text" id="node-input-flowhubpull-target-filter">
         </div>
 
