@@ -1951,19 +1951,6 @@ var initSidebarComparePullPush = () => {
         })
     }
 
-    // set the token for the comparison from the flow definition if it defines a token name.
-    let setTokenFromFlowIfSet  = () => {
-        // does the flow define token name?
-        let tokenNameFromFlow = (RED.nodes.workspace(RED.workspaces.active())?.env || []).filter(d => d.name == "FlowHubTokenName")[0]?.value
-
-        if (tokenNameFromFlow && $('#flowhub-sidebar-comparison-tab-panel-tokenlist option')
-            .filter(function () {
-                return $(this).attr("val") === tokenNameFromFlow;
-            }).length > 0) {
-            $('#flowhub-sidebar-comparison-tab-panel-tokenlist').val(tokenNameFromFlow).trigger('change')
-        }
-    }
-
     // Add a "Your sidebar" tabsheet to the right sidebar panel, in which this sidebar panel can be displayed
     // --> more details: https://nodered.org/docs/api/ui/sidebar/
     RED.sidebar.addTab({
@@ -1986,10 +1973,6 @@ var initSidebarComparePullPush = () => {
             }[tab.id]
 
             fillTokenSelectionList(seltId)
-
-            if (tab.id == "func-flowhub-tab-compare") {
-                // setTokenFromFlowIfSet()
-            }
 
             $('#func-flowhub-tabs-content').children().hide();
             $('#' + tab.id).show();
@@ -2017,19 +2000,57 @@ var initSidebarComparePullPush = () => {
         iconClass: 'fa fa-arrow-up',
         label: 'Push'
     });
-
-    tabs.activateTab("func-flowhub-tab-push");
     
+    (function (tabs){
+    // set the token for the comparison from the flow definition if it defines a token name.
+    let setTokenFromFlowIfSet = () => {
+        // does the flow define token name?
+        let tokenNameFromFlow = (RED.nodes.workspace(RED.workspaces.active())?.env || []).filter(d => d.name == "FlowHubTokenName")[0]?.value
+
+        if (tokenNameFromFlow && $('#flowhub-sidebar-comparison-tab-panel-tokenlist option')
+            .filter(function () {
+                return $(this).attr("val") === tokenNameFromFlow;
+            }).length > 0) {
+            $('#flowhub-sidebar-comparison-tab-panel-tokenlist').val(tokenNameFromFlow).trigger('change')
+        }
+    }
+
+    // update the list of available flows from the git store
+    RED.actions.remove("flowhub:flowhub-pull-from-store")
+    RED.actions.add("flowhub:flowhub-pull-from-store", () => {
+        RED.sidebar.show("FlowHubDiff")
+
+        setTimeout(() => {
+            if (tabs.activeIndex() == 0) { // pull tab is showing
+                setTokenFromFlowIfSet()
+                setTimeout(() => {
+                    $('#node-input-flowhubpull-sb-refresh-list-but').trigger('click')
+                }, 200)
+            } else {
+                let onShowing = () => {
+                    RED.events.off('flowhub:tab-showing-func-flowhub-tab-pull', onShowing)
+
+                    setTokenFromFlowIfSet()
+                    setTimeout(() => {
+                        $('#node-input-flowhubpull-sb-refresh-list-but').trigger('click')
+                    }, 200)
+                }
+                RED.events.on('flowhub:tab-showing-func-flowhub-tab-pull', onShowing)
+                tabs.activateTab("func-flowhub-tab-pull")
+            }
+        }, 500)
+    });
+
     // create an action to show the comparison tab and then do a comparison on hte current
     // workspace. this works well if the flow also defindes the flowhub token name that
     // it belongs to.
-    RED.actions.remove("flowhub:compare-current-workspace")
-    RED.actions.add("flowhub:compare-current-workspace", () => {
+    RED.actions.remove("flowhub:flowhub-compare-current-workspace")
+    RED.actions.add("flowhub:flowhub-compare-current-workspace", () => {
         RED.sidebar.show("FlowHubDiff")
 
-        setTimeout( () => {
+        setTimeout(() => {
             if (tabs.activeIndex() == 1) { // comparison tab is showing
-                setTokenFromFlowIfSet()
+                setTokenFromFlowIfSet();
                 setTimeout(() => {
                     $('#node-input-flowhubdiff-compare-btn').trigger('click')
                 }, 200)
@@ -2039,15 +2060,54 @@ var initSidebarComparePullPush = () => {
 
                     setTokenFromFlowIfSet()
                     setTimeout(() => {
-                        $('#node-input-flowhubdiff-compare-btn').trigger('click')                
-                    },200)
+                        $('#node-input-flowhubdiff-compare-btn').trigger('click')
+                    }, 200)
                 }
                 RED.events.on('flowhub:tab-showing-func-flowhub-tab-compare', onShowing)
                 tabs.activateTab("func-flowhub-tab-compare")
             }
-        },500)
+        }, 500)
     })
 
+    // push with showing interface - bound to "alt-f c"
+    RED.actions.add("flowhub:flowhub-push-current-workspace", () => {
+        RED.sidebar.show("FlowHubDiff")
+
+        setTimeout(() => {
+            if (tabs.activeIndex() == 2) { // push tab is showing
+                setTokenFromFlowIfSet();
+                setTimeout(() => {
+                    $('#node-input-flowhubpush-push-btn').trigger('click')
+                }, 200)
+            } else {
+                let onShowing = () => {
+                    RED.events.off('flowhub:tab-showing-func-flowhub-tab-push', onShowing)
+
+                    setTokenFromFlowIfSet()
+                    setTimeout(() => {
+                        $('#node-input-flowhubpush-push-btn').trigger('click')
+                    }, 200)
+                }
+                RED.events.on('flowhub:tab-showing-func-flowhub-tab-push', onShowing)
+                tabs.activateTab("func-flowhub-tab-push")
+            }
+        }, 500)
+    });
+
+    // immediate push that is bound to ctrl-d - this assumes the token has been
+    // set correctly. If not, push will fail.
+    RED.actions.add("flowhub:flowhub-push-current-flow", () => {
+        $('#node-input-flowhubpush-push-btn').trigger('click')
+    });
+
+    RED.actions.remove("flowhub:compare-current-workspace")
+    RED.actions.add("flowhub:compare-current-workspace", () => {
+        // deprecated will be removed.
+    })
+})(tabs);
+
+
+    
     $('#node-input-flowhubdiff-compare-btn').on('click', (e) => {
         e.preventDefault();
         ensureYourConfigNodeExists();
@@ -2605,6 +2665,8 @@ var initSidebarComparePullPush = () => {
                     flowHubPullUpdateFlows((lst) => { dirList.treeList('data', lst) }, token);
                 });
 
+                // the initial tab shown is also the initial token dropdown that is filled.
+                tabs.activateTab("func-flowhub-tab-push");
                 fillTokenSelectionList("#flowhub-sidebar-push-tab-panel-tokenlist")
             },
 
@@ -2776,11 +2838,6 @@ let defineCustomDropHandler = () => {
 setTimeout(defineCustomDropHandler, 300)
     }
     RED.events.on('flows:loaded', fillSidebarForms);
-
-    // flowhub actions that can be bound to key shortcuts
-    RED.actions.add("flowhub:flowhub-push-current-flow", () => {
-        $('#node-input-flowhubpush-push-btn').trigger('click')
-    })
 };
 
 RED.plugins.registerPlugin("flowhub-major-sidebar-plugin", { onadd: initSidebarComparePullPush });
