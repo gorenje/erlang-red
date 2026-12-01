@@ -33,6 +33,8 @@
     "@gregoriusrippenstein/node-red-contrib-introspection/seeker": {},
     "@gregoriusrippenstein/node-red-contrib-introspection/sendflow": {},
     "@gregoriusrippenstein/node-red-contrib-introspection/sink": {},
+    "@gregoriusrippenstein/node-red-contrib-uglifyjs/minifycss": {},
+    "@gregoriusrippenstein/node-red-contrib-uglifyjs/uglifyjs": {},
     "@gregoriusrippenstein/node-red-scratchpad/scratchpad": {},
     "@greyorange/node-red-contrib-amqp/amqp-broker": {},
     "@greyorange/node-red-contrib-amqp/amqp-in": {},

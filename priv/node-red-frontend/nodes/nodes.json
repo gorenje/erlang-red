@@ -961,5 +961,29 @@
         ],
         "user": false,
         "version": "1.0.0"
+    },
+    {
+        "enabled": true,
+        "id": "@gregoriusrippenstein/node-red-contrib-uglifyjs/uglifyjs",
+        "local": true,
+        "module": "@gregoriusrippenstein/node-red-contrib-uglifyjs",
+        "name": "uglifyjs",
+        "types": [
+            "UglifyJS"
+        ],
+        "user": false,
+        "version": "0.0.9"
+    },
+    {
+        "enabled": true,
+        "id": "@gregoriusrippenstein/node-red-contrib-uglifyjs/minifycss",
+        "local": true,
+        "module": "@gregoriusrippenstein/node-red-contrib-uglifyjs",
+        "name": "minifycss",
+        "types": [
+            "MinifyCSS"
+        ],
+        "user": false,
+        "version": "0.0.9"
     }
 ]
