@@ -56252,11 +56252,15 @@ RED.group = (function() {
                         d => (d.name == "NODE_RED_ONLY" &&
                               (d.value == true || d.value == "true")))[0]) {
                         node.name = "Node-RED Only"
+                        node.dirty = true
+                        RED.nodes.dirty(true)
                     }
                     if ((node.env || []).filter(
                         d => d.name == "ERED_ONLY" &&
                             (d.value == true ||d.value == "true"))[0]) {
                         node.name = "Erlang-Red Only"
+                        node.dirty = true
+                        RED.nodes.dirty(true)
                     }
                 }
             },0)
