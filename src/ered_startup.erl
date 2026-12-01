@@ -359,6 +359,8 @@ node_type_to_module(<<"amqp-in">>)           -> ered_node_amqp_in;
 node_type_to_module(<<"elxmodule">>)         -> ered_node_elxmodule;
 node_type_to_module(<<"websocket in">>)      -> ered_node_websocket_in;
 node_type_to_module(<<"base64">>)            -> ered_node_base64;
+node_type_to_module(<<"UglifyJS">>)          -> ered_node_uglifyjs;
+node_type_to_module(<<"MinifyCSS">>)         -> ered_node_minifycss;
 
 %% TODO: don't do this again! The kafka nodes are based on an existing
 %% TODO: Node-RED node package --> @asinino/node-red-kafkajs that uses

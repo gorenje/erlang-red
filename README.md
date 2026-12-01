@@ -186,6 +186,8 @@ This is a non-complete list of [nodes](src/nodes/) that partially or completely 
 | [trigger](src/nodes/ered_node_trigger.erl) | the default settings should work | [Flow](https://flows.red-erik.org/f/1566e453a88578a9) |
 | [websocket in](src/nodes/ered_node_websocket_in.erl) | no heartbeat, tls, subprotocol or headers support. no listen-on mode, only connect-to mode. | - |
 | [base64](src/nodes/ered_node_base64.erl) | base64 encoding and decoding | [Test Flow](https://flows.red-erik.org/f/85953c0c80987918) |
+| [MinifyCSS](src/nodes/ered_node_minifycss.erl) | placeholder node that passes CSS through | [Test Flow](https://flows.red-erik.org/f/73c132bb58eb7fe7) |
+| [UglifyJS](src/nodes/ered_node_uglifyjs.erl) | placeholder node that passes JS through | [Test Flow](https://flows.red-erik.org/f/73c132bb58eb7fe7) |
 
 ### Erlang specific nodes
 
