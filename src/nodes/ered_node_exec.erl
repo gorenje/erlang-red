@@ -35,7 +35,7 @@
 %%
 
 %%
-%% TODO investigate how thsi interacts with a supervisor node supervising
+%% TODO investigate how this interacts with a supervisor node supervising
 %% TODO this node. I don't think it is supported at the moment.
 %%
 
@@ -54,7 +54,8 @@
     convert_units_to_milliseconds/2,
     any_to_list/1,
     retrieve_prop_value/2,
-    to_bool/1
+    to_bool/1,
+    get_prop/2
 ]).
 
 -define(PostPidAsStatus(PID),
@@ -177,11 +178,27 @@ start_command_running(
     } = NodeDef,
     Timer
 ) ->
-    Opts = #{
+    PreOpts = #{
         append => Append,
         timeout => convert_to_num(Timer),
         addpayload => AddPayload
     },
+
+    {Opts, AddPayloadStr} =
+        case maps:get(<<"addpayTo">>, NodeDef, <<>>) of
+            <<"stdin">> ->
+                {PreOpts#{stdin => true}, ""};
+            _ ->
+                Str =
+                    case AddPayload of
+                        <<>> ->
+                            "";
+                        PropName ->
+                            " " ++
+                                any_to_list(retrieve_prop_value(PropName, Msg))
+                    end,
+                {PreOpts#{stdin => false}, Str}
+        end,
 
     AppendStr =
         case Append of
@@ -191,35 +208,38 @@ start_command_running(
                 " " ++ binary_to_list(Append)
         end,
 
-    AddPayloadStr =
-        case AddPayload of
-            <<"">> ->
-                "";
-            PropName ->
-                " " ++ any_to_list(retrieve_prop_value(PropName, Msg))
+    ExecEngineToUse =
+        case UseSpawn of
+            <<"true">> ->
+                ered_exec_manager_async;
+            <<"false">> ->
+                ered_exec_manager_sync;
+            _ ->
+                this_will_be_an_error
         end,
 
     {ok, ExecPid} =
-        case UseSpawn of
-            <<"true">> ->
-                ered_exec_manager_async:start(
-                    self(),
-                    Wires,
-                    any_to_list(Cmd) ++ AddPayloadStr ++ AppendStr,
-                    Msg,
-                    Opts
-                );
-            <<"false">> ->
-                ered_exec_manager_sync:start(
-                    self(),
-                    Wires,
-                    any_to_list(Cmd) ++ AddPayloadStr ++ AppendStr,
-                    Msg,
-                    Opts
-                )
-        end,
+        ExecEngineToUse:start(
+            self(),
+            Wires,
+            any_to_list(Cmd) ++ AddPayloadStr ++ AppendStr,
+            Msg,
+            Opts
+        ),
 
     MachPid = gen_server:call(ExecPid, run_command),
+
+    case maps:get(<<"addpayTo">>, NodeDef, <<>>) of
+        <<"stdin">> ->
+            case get_prop(AddPayload, Msg) of
+                {ok, V, _} ->
+                    gen_server:call(ExecPid, {stdin, V});
+                _ ->
+                    gen_server:call(ExecPid, {stdin, ""})
+            end;
+        _ ->
+            ignore
+    end,
 
     ?PostPidAsStatus(integer_to_binary(MachPid)),
 
