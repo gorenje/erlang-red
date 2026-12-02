@@ -27,6 +27,7 @@
 -define(CMD, element(5, State)).
 -define(MACHPID, element(9, State)).
 -define(TIMEOUT, maps:get(timeout, element(7, State))).
+-define(STDIN, maps:get(stdin, element(7, State), false)).
 -define(STDOUTWIRES, element(2, State)).
 -define(STDERRWIRES, element(3, State)).
 -define(DONEWIRES, element(4, State)).
@@ -66,10 +67,20 @@ handle_call({kill_command, Signal}, _From, State) ->
     exec:kill(?MACHPID, sig_to_num(binary_to_atom(Signal))),
     {reply, ok, State};
 handle_call(run_command, _From, State) ->
-    {ok, Pid, MachPid} = exec:run(?CMD, [stdout, stderr, monitor]),
+    {ok, Pid, MachPid} =
+        case ?STDIN of
+            true ->
+                exec:run(?CMD, [stdin, stdout, stderr, monitor]);
+            _ ->
+                exec:run(?CMD, [stdout, stderr, monitor])
+        end,
     ?TIMEOUT > 0 andalso erlang:start_timer(?TIMEOUT * 1000, self(), 'TIMEOUT'),
     State2 = setelement(9, setelement(8, State, Pid), MachPid),
     {reply, MachPid, State2};
+handle_call({stdin, Content}, _From, State) ->
+    exec:send(?MACHPID, Content),
+    R = exec:send(?MACHPID, eof),
+    {reply, R, State};
 handle_call(Msg, _From, State) ->
     io:format("Exec Manager Unknown Call: ~p~n", [Msg]),
     {reply, ok, State}.
