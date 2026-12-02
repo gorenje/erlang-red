@@ -188,6 +188,7 @@ This is a non-complete list of [nodes](src/nodes/) that partially or completely 
 | [base64](src/nodes/ered_node_base64.erl) | base64 encoding and decoding | [Test Flow](https://flows.red-erik.org/f/85953c0c80987918) |
 | [MinifyCSS](src/nodes/ered_node_minifycss.erl) | placeholder node that passes CSS through | [Test Flow](https://flows.red-erik.org/f/73c132bb58eb7fe7) |
 | [UglifyJS](src/nodes/ered_node_uglifyjs.erl) | placeholder node that passes JS through | [Test Flow](https://flows.red-erik.org/f/73c132bb58eb7fe7) |
+| [execWithPipe](src/nodes/ered_node_execwithpipe.erl) | the same as exec node but accepts piping data into stdin | [Test Flow](https://flows.red-erik.org/f/7c65dd5f42cec099) |
 
 ### Erlang specific nodes
 
