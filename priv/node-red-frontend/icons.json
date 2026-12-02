@@ -83,6 +83,9 @@
         "watch.svg",
         "white-globe.svg"
     ],
+    "node-red-contrib-cron-plus": [
+        "cronplus-when-gate.svg"
+    ],
     "node-red-contrib-i2c": [],
     "node-red-node-base64": [
         "parser-base64.png"

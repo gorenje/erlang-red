@@ -41,6 +41,8 @@
     "@greyorange/node-red-contrib-amqp/amqp-in": {},
     "@greyorange/node-red-contrib-amqp/amqp-in-manual-ack": {},
     "@greyorange/node-red-contrib-amqp/amqp-out": {},
+    "node-red-contrib-cron-plus/cronplus": {},
+    "node-red-contrib-cron-plus/cronplus-when-gate": {},
     "node-red-contrib-i2c/i2c": {},
     "node-red-node-base64/base64": {},
     "node-red-node-markdown/markdown": {}

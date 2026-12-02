@@ -610,7 +610,7 @@
             "ut-assert-failure"
         ],
         "user": false,
-        "version": "0.21.12-rc3"
+        "version": "0.21.12-rc7"
     },
     {
         "enabled": true,
@@ -622,7 +622,7 @@
             "ut-assert-values"
         ],
         "user": false,
-        "version": "0.21.12-rc3"
+        "version": "0.21.12-rc7"
     },
     {
         "enabled": true,
@@ -634,7 +634,7 @@
             "ut-assert-success"
         ],
         "user": false,
-        "version": "0.21.12-rc3"
+        "version": "0.21.12-rc7"
     },
     {
         "enabled": true,
@@ -646,7 +646,7 @@
             "ut-assert-status"
         ],
         "user": false,
-        "version": "0.21.12-rc3"
+        "version": "0.21.12-rc7"
     },
     {
         "enabled": true,
@@ -658,7 +658,7 @@
             "ut-assert-debug"
         ],
         "user": false,
-        "version": "0.21.12-rc3"
+        "version": "0.21.12-rc7"
     },
     {
         "enabled": true,
@@ -670,7 +670,7 @@
             "ut-config"
         ],
         "user": false,
-        "version": "0.21.12-rc3"
+        "version": "0.21.12-rc7"
     },
     {
         "enabled": true,
@@ -997,5 +997,29 @@
         ],
         "user": false,
         "version": "1.0.0"
+    },
+    {
+        "enabled": true,
+        "id": "node-red-contrib-cron-plus/cronplus",
+        "local": true,
+        "module": "node-red-contrib-cron-plus",
+        "name": "cronplus",
+        "types": [
+            "cronplus"
+        ],
+        "user": false,
+        "version": "3.2.0"
+    },
+    {
+        "enabled": true,
+        "id": "node-red-contrib-cron-plus/cronplus-when-gate",
+        "local": true,
+        "module": "node-red-contrib-cron-plus",
+        "name": "cronplus-when-gate",
+        "types": [
+            "cronplus-when-gate"
+        ],
+        "user": false,
+        "version": "3.2.0"
     }
 ]
