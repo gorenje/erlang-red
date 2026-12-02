@@ -18050,6 +18050,207 @@ Functionality:
   Minify CSS code. Based on the <a href="https://www.npmjs.com/package/clean-css">clean-css<a> package.
 </script>
 
+<!-- --- [red-module:@gregoriusrippenstein/node-red-exec-with-pipe/execwithpipe] --- -->
+<script type="text/javascript">
+  (function(){
+  RED.nodes.registerType('execWithPipe', {
+    category: 'function',
+    color: '#E9967A',
+    icon: "font-awesome/fa-gears",
+    defaults: {
+      command: { value: "" },
+      addpay: { value: "", validate: RED.validators.typedInput({ type: 'msg', allowBlank: true }) },
+      addpayTo: { value: "parameter" },
+      append: { value: "" },
+      useSpawn: { value: "false" },
+      timer: { value: "" },
+      winHide: { value: false },
+      oldrc: { value: false },
+      name: { value: "" }
+    },
+    inputs: 1,
+    outputs: 3,
+    outputLabels: function (i) {
+      return [
+        this._("execwithpipe.label.stdout"),
+        this._("execwithpipe.label.stderr"),
+        this._("execwithpipe.label.retcode")
+      ][i];
+    },
+    label: function () {
+      return this.name || this.command.replace(/\\n /g, "\\\\n ") || (this.useSpawn == "true" ? this._("execwithpipe.spawn") : this._("execwithpipe.exec"));
+    },
+    labelStyle: function () {
+      return this.name ? "node_label_italic" : "";
+    },
+    oneditprepare: function () {
+      if ($("#node-input-useSpawn").val() === null) {
+        $("#node-input-useSpawn").val(this.useSpawn.toString());
+      }
+
+      if ($("#node-input-addpayTo").val() === null) {
+        $("#node-input-addpayTo").val(this.addpayTo.toString());
+      }
+
+      $("#node-input-addpay-cb").prop("checked", this.addpay === true || (this.addpay !== false && this.addpay !== ""))
+      var addpayValue = (this.addpay === true) ? "payload" : ((this.addpay === false || this.addpay === "") ? "payload" : this.addpay);
+
+      $("#node-input-addpay").val(addpayValue);
+      $("#node-input-addpay").typedInput({
+        default: "msg",
+        types: ["msg"]
+      });
+
+      $("#node-input-addpay-cb").on("change", function (evt) {
+        $("#node-input-addpay").typedInput("disable", !$("#node-input-addpay-cb").prop("checked"));
+        $("#node-input-addpayTo").prop("disabled", !$("#node-input-addpay-cb").prop("checked"));
+      });
+      $("#node-input-addpay-cb").trigger("change")
+
+
+      if (this.winHide === "true" || this.winHide === true) {
+        $("#node-input-winHide").prop("checked", true);
+      } else {
+        $("#node-input-winHide").prop("checked", false);
+      }
+    },
+    oneditsave: function () {
+      if (!$("#node-input-addpay-cb").prop("checked")) {
+        $("#node-input-addpay").val("");
+      }
+    }
+  });  
+})();
+
+</script>
+
+<script type="text/html" data-template-name="execWithPipe">
+    <div class="form-row">
+      <label for="node-input-command"><i class="fa fa-file"></i> <span data-i18n="execwithpipe.label.command"></span></label>
+      <input type="text" id="node-input-command" data-i18n="[placeholder]execwithpipe.label.command">
+    </div>
+
+    <div class="form-row">
+      <label><i class="fa fa-plus"></i> <span data-i18n="execwithpipe.label.append"></span></label>
+      <input type="checkbox" id="node-input-addpay-cb" style="display:inline-block; width:auto;">
+      <input type="text" id="node-input-addpay" style="margin-left: 5px; width:160px;">
+
+      <span data-i18n="execwithpipe.label.as"></span>
+      
+      <select type="text" id="node-input-addpayTo" style="width:25%">
+         <option value="parameter" data-i18n="execwithpipe.opt.parameter"></option>
+         <option value="stdin" data-i18n="execwithpipe.opt.stdin"></option>
+      </select>
+    </div>
+
+    <div class="form-row">
+      <label for="node-input-append"> </label>
+      <input type="text" id="node-input-append" data-i18n="[placeholder]execwithpipe.placeholder.extraparams">
+    </div>
+
+    <div class="form-row">
+      <label><i class="fa fa-sign-out"></i> <span data-i18n="execwithpipe.label.return"></span></label>
+      <select type="text" id="node-input-useSpawn" style="width:70%">
+                <option value="false" data-i18n="execwithpipe.opt.exec"></option>
+                <option value="true" data-i18n="execwithpipe.opt.spawn"></option>
+      </select>
+    </div>
+
+    <div class="form-row">
+      <label for="node-input-timer"><i class="fa fa-clock-o"></i> <span data-i18n="execwithpipe.label.timeout"></span></label>
+      <input type="text" id="node-input-timer" style="width:65px;" data-i18n="[placeholder]execwithpipe.label.timeoutplace">
+      <span data-i18n="execwithpipe.label.seconds"></span>
+    </div>
+    <div class="form-row">
+      <label for="node-input-winHide" style="width: auto !important; padding-right:10px"><i class="fa fa-windows"></i> <span data-i18n="execwithpipe.label.winHide"></span></label>
+      <input type="checkbox" id="node-input-winHide" style="margin-top: 0; display:inline-block; width:auto;">
+    </div>
+    <div class="form-row">
+      <label for="node-input-name"><i class="fa fa-tag"></i> <span data-i18n="execwithpipe.label.name"></span></label>
+      <input type="text" id="node-input-name" data-i18n="[placeholder]execwithpipe.label.name">
+    </div>
+</script>
+<script type="text/html" data-help-name="execWithPipe">
+  <p>Runs a system command and returns its output.</p>
+  <p>The node can be configured to either wait until the command completes, or to
+    send its output as the command generates it.</p>
+  <p>The command that is run can be configured in the node or provided by the received
+    message.</p>
+
+  <h3>Inputs</h3>
+  <dl class="message-properties">
+    <dt class="optional">payload <span class="property-type">string</span></dt>
+    <dd>if configured to do so, will be appended to the executed command.</dd>
+    <dt class="optional">kill <span class="property-type">string</span></dt>
+    <dd>the type of kill signal to send an existing exec node process.</dd>
+    <dt class="optional">pid <span class="property-type">number|string</span></dt>
+    <dd>the process ID of an existing exec node process to kill.</dd>
+    <dt class="optional">cmd <span class="property-type">string</span></dt>
+    <dd>command line to use if the command isn't set in the node.</dd>
+  </dl>
+
+  <h3>Outputs</h3>
+  <ol class="node-ports">
+    <li>Standard output
+      <dl class="message-properties">
+        <dt>payload <span class="property-type">string</span></dt>
+        <dd>the standard output of the command.</dd>
+      </dl>
+      <dl class="message-properties">
+        <dt>rc <span class="property-type">object</span></dt>
+        <dd>exec mode only, a copy of the return code object (also available on port 3)</dd>
+      </dl>
+    </li>
+    <li>Standard error
+      <dl class="message-properties">
+        <dt>payload <span class="property-type">string</span></dt>
+        <dd>the standard error of the command.</dd>
+      </dl>
+      <dl class="message-properties">
+        <dt>rc <span class="property-type">object</span></dt>
+        <dd>exec mode only, a copy of the return code object (also available on port 3)</dd>
+      </dl>
+    </li>
+    <li>Return code
+      <dl class="message-properties">
+        <dt>payload <span class="property-type">object</span></dt>
+        <dd>an object containing the return code, and possibly <code>message</code>, <code>signal</code> properties.
+        </dd>
+      </dl>
+    </li>
+  </ol>
+  <h3>Details</h3>
+  <p>By default uses the <code>exec</code> system call which calls the command, waits for it to complete, and then
+    returns the output. For example a successful command should have a return code of <code>{ code: 0 }</code>.</p>
+  <p>Optionally can use <code>spawn</code> instead, which returns the output from stdout and stderr
+    as the command runs, usually one line at a time. On completion it then returns an object
+    on the 3rd port. For example, a successful command should return <code>{ code: 0 }</code>.</p>
+  <p>Errors may return extra information on the 3rd port <code>msg.payload</code>, such as a <code>message</code>
+    string,
+    <code>signal</code> string.
+  </p>
+  <p>The command that is run is defined within the node, with an option to append <code>msg.payload</code> and a further
+    set of parameters.</p>
+  <p>Commands or parameters with spaces should be enclosed in quotes - <code>"This is a single parameter"</code></p>
+  <p>The returned <code>payload</code> is usually a <i>string</i>, unless non-UTF8 characters are detected, in which
+    case it is a <i>buffer</i>.</p>
+  <p>The node&apos;s status icon and PID will be visible while the node is active. Changes to this can be read by the
+    <code>Status</code> node.
+  </p>
+  <p>The <code>Hide console</code> option will hide the process console normally shown on Windows systems.</p>
+  <h4>Killing processes</h4>
+  <p>Sending <code>msg.kill</code> will kill a single active process. <code>msg.kill</code> should be a string
+    containing
+    the type of signal to be sent, for example, <code>SIGINT</code>, <code>SIGQUIT</code> or <code>SIGHUP</code>.
+    Defaults to <code>SIGTERM</code> if set to an empty string.</p>
+  <p>If the node has more than one process running then <code>msg.pid</code> must also be set with the value of the PID
+    to
+    be killed.</p>
+  <p>If a value is provided in the <code>Timeout</code> field then, if the process has not completed when the specified
+    number of seconds has elapsed, the process will be killed automatically</p>
+  <p>Tip: if running a Python app you may need to use the <code>-u</code> parameter to stop the output being buffered.
+  </p>
+</script>
 <!-- --- [red-module:@gregoriusrippenstein/node-red-scratchpad/scratchpad] --- -->
 <script type="text/javascript">
 (function ($) {

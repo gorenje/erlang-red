@@ -488,6 +488,36 @@
         }
     },
     "@gregoriusrippenstein/node-red-contrib-uglifyjs/uglifyjs": {},
+    "@gregoriusrippenstein/node-red-exec-with-pipe/execwithpipe": {
+        "execwithpipe": {
+            "exec": "execWithPipe",
+            "label": {
+                "append": "Append",
+                "as": "as",
+                "command": "Command",
+                "name": "Name",
+                "retcode": "return code",
+                "return": "Output",
+                "seconds": "seconds",
+                "stderr": "stderr",
+                "stdout": "stdout",
+                "timeout": "Timeout",
+                "timeoutplace": "optional",
+                "winHide": "Hide console"
+            },
+            "oldrc": "Use old style output (compatibility mode)",
+            "opt": {
+                "exec": "when the command is complete - exec mode",
+                "parameter": "parameter",
+                "spawn": "while the command is running - spawn mode",
+                "stdin": "stdin"
+            },
+            "placeholder": {
+                "extraparams": "extra input parameters"
+            },
+            "spawn": "spawn"
+        }
+    },
     "@gregoriusrippenstein/node-red-scratchpad/scratchpad": {},
     "@greyorange/node-red-contrib-amqp/amqp-broker": {},
     "@greyorange/node-red-contrib-amqp/amqp-in": {},

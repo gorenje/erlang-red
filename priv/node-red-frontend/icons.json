@@ -27,6 +27,7 @@
         "switch-inject-to-change.svg"
     ],
     "@gregoriusrippenstein/node-red-contrib-uglifyjs": [],
+    "@gregoriusrippenstein/node-red-exec-with-pipe": [],
     "@gregoriusrippenstein/node-red-presenter-mode": [],
     "@gregoriusrippenstein/node-red-scratchpad": [],
     "@greyorange/node-red-contrib-amqp": [
