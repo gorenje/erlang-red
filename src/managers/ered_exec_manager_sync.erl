@@ -238,7 +238,9 @@ push_out_stdout_stderr(
         undefined ->
             ignore;
         _ ->
-            send_msg_on(StdoutWires, Msg#{<<"payload">> => ?ToPayload(StdoutBuffer)})
+            send_msg_on(StdoutWires, Msg#{
+                <<"payload">> => ?ToPayload(StdoutBuffer)
+            })
     end,
 
     [{stderr, StderrBuffer}] = ets:lookup(Buffer, stderr),
@@ -246,7 +248,9 @@ push_out_stdout_stderr(
         undefined ->
             ignore;
         _ ->
-            send_msg_on(StderrWires, Msg#{<<"payload">> => ?ToPayload(StderrBuffer)})
+            send_msg_on(StderrWires, Msg#{
+                <<"payload">> => ?ToPayload(StderrBuffer)
+            })
     end.
 
 post_off_done(
