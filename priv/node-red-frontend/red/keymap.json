@@ -14,7 +14,6 @@
         "ctrl-g p": "core:show-palette-tab",
         "ctrl-i": "core:show-import-dialog",
         "ctrl-space": "core:toggle-sidebar",
-        "ctrl-p": "core:toggle-palette",
         "ctrl-,": "core:show-user-settings",
         "alt-enter": "core:click-selected-nodes-button",
         "ctrl-alt-l": "core:show-event-log",
