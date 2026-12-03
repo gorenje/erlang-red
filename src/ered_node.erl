@@ -108,7 +108,17 @@ handle_cast({completed_msg = MsgType, FromNodeDef, Msg}, {Module, NodeDef}) ->
     handle_msg_responder(MsgType, Msg, Module, Results, post_completed);
 %% exception raised by some other node and caught be a catch node - if
 %% it exists.
+%% This exception has not been handled by another catch node.
 handle_cast({exception = MsgType, From, Msg, ErrMsg}, {Module, NodeDef}) ->
+    Results = Module:handle_msg(
+        {MsgType, From, Msg, ErrMsg},
+        bump_counter(MsgType, NodeDef)
+    ),
+    handle_msg_responder(MsgType, Msg, Module, Results, post_completed);
+%% exception that was already handled by another catch node
+handle_cast(
+    {exception_handled = MsgType, From, Msg, ErrMsg}, {Module, NodeDef}
+) ->
     Results = Module:handle_msg(
         {MsgType, From, Msg, ErrMsg},
         bump_counter(MsgType, NodeDef)
