@@ -10,6 +10,7 @@ start-docker-shell: build-docker-container
 	docker network create erlang-red-node-red-bridge || true
 	docker run -it \
 		-v $(shell pwd):/code \
+		-v $(shell pwd)/../:/localdep \
 		-v $(shell pwd)/data:/data \
 		--hostname erlang-red \
 		--publish 9191:8080 \
