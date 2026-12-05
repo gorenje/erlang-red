@@ -105,6 +105,8 @@ handle_event(_, NodeDef) ->
     NodeDef.
 
 %%
+%% Exception message handling. These are messages and not events because
+%% messages are sent out and are completed here also.
 %%
 handle_msg({exception, FromDef, Msg, {Type, Exception, Stack}}, NodeDef) ->
     ErrObj = #{
@@ -128,14 +130,13 @@ handle_msg({exception, FromDef, Msg, ErrMsg}, NodeDef) ->
     Msg2 = Msg#{<<"error">> => ErrObj},
     send_msg_to_connected_nodes(NodeDef, Msg2),
     {handled, NodeDef, Msg2};
-
 %%
 %% handled exceptions are handled if uncaught is false - uncaught true means
 %% "ignore exceptions handled by others".
 %%
 handle_msg(
-  {exception_handled, FromDef, Msg, {Type, Exception, Stack}},
-  #{<<"uncaught">> := false} = NodeDef
+    {exception_handled, FromDef, Msg, {Type, Exception, Stack}},
+    #{<<"uncaught">> := false} = NodeDef
 ) ->
     ErrObj = #{
         <<"message">> => <<"exception">>,
@@ -149,8 +150,9 @@ handle_msg(
     send_msg_to_connected_nodes(NodeDef, Msg2),
     {handled, NodeDef, Msg2};
 handle_msg(
-  {exception_handled, FromDef, Msg, ErrMsg},
-  #{<<"uncaught">> := false} = NodeDef) ->
+    {exception_handled, FromDef, Msg, ErrMsg},
+    #{<<"uncaught">> := false} = NodeDef
+) ->
     ErrObj = #{
         <<"message">> => ErrMsg,
         <<"stack">> => ErrMsg,
@@ -162,7 +164,6 @@ handle_msg(
     {handled, NodeDef, Msg2};
 handle_msg({exception_handled, _FromDef, _Msg, _ErrMsg}, NodeDef) ->
     {handled, NodeDef, dont_send_complete_msg};
-
 %%
 %%
 handle_msg(_, NodeDef) ->
