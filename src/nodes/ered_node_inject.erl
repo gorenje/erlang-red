@@ -2,6 +2,8 @@
 
 -behaviour(ered_node).
 
+-include("ered_nodes.hrl").
+
 -export([start/2]).
 -export([handle_msg/2]).
 -export([handle_event/2]).
@@ -216,7 +218,16 @@ value_for_proptype(<<"msg">>, Val, Prop, _NodeDef, Msg) ->
         {ok, Value, _} ->
             set_prop_value(Prop, Value, Msg);
         _ ->
-            set_prop_value(Prop, <<>>, Msg)
+            Msg
+    end;
+value_for_proptype(
+    <<"flow">>, FlowProp, Prop, #{?GetFlowId} = _NodeDef, #{?GetWsName} = Msg
+) ->
+    case ered_context_flow:retrieve(WsName, FlowId, FlowProp) of
+        {ok, Value} ->
+            set_prop_value(Prop, Value, Msg);
+        _ ->
+            Msg
     end;
 value_for_proptype(<<"bin">>, Value, Prop, NodeDef, Msg) ->
     case jsbuffer_to_binary(Value) of
