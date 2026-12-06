@@ -13,6 +13,11 @@
     start_link/0
 ]).
 
+%%
+%% This is the manger for the websocket node type. This does not manage the
+%% websocket connections for the editor.
+%%
+
 -export([
     listen_to/2
 ]).
