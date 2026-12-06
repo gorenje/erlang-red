@@ -1,5 +1,7 @@
 -module(ered_node_change).
 
+-include("ered_nodes.hrl").
+
 -behaviour(ered_node).
 
 -export([start/2]).
@@ -169,30 +171,19 @@ do_change_str({ok, Prop}, {ok, FromStr}, {ok, ToStr}, Msg) ->
 
 %%
 %%
-do_set_value(Prop, Value, <<"num">>, Msg, _NodeDef) ->
+set_msg_value(Prop, Value, <<"num">>, Msg, _NodeDef) ->
     set_prop_value(Prop, convert_to_num(Value), Msg);
-do_set_value(Prop, <<"iso">>, <<"date">>, Msg, _NodeDef) ->
+set_msg_value(Prop, <<"iso">>, <<"date">>, Msg, _NodeDef) ->
     set_prop_value(Prop, timestamp(iso), Msg);
-do_set_value(Prop, _Value, <<"date">>, Msg, _NodeDef) ->
+set_msg_value(Prop, _Value, <<"date">>, Msg, _NodeDef) ->
     set_prop_value(Prop, timestamp(), Msg);
-do_set_value(Prop, Value, <<"str">>, Msg, _NodeDef) ->
+set_msg_value(Prop, Value, <<"str">>, Msg, _NodeDef) ->
     set_prop_value(Prop, Value, Msg);
-do_set_value(Prop, Value, <<"bool">>, Msg, _NodeDef) ->
+set_msg_value(Prop, Value, <<"bool">>, Msg, _NodeDef) ->
     set_prop_value(Prop, to_bool(Value), Msg);
-do_set_value(Prop, Value, <<"json">>, Msg, _NodeDef) ->
+set_msg_value(Prop, Value, <<"json">>, Msg, _NodeDef) ->
     set_prop_value(Prop, decode_json(Value), Msg);
-do_set_value(Prop, Value, <<"msg">>, Msg, _NodeDef) ->
-    %% set a propery on the message to the value of another
-    %% property on the message
-    case get_prop({ok, Value}, Msg) of
-        {ok, Val, _} ->
-            set_prop_value(Prop, Val, Msg);
-        _ ->
-            %% ignore missing values and don't set the corresponding
-            %% property with a "default" empty value.
-            Msg
-    end;
-do_set_value(Prop, Value, <<"bin">>, Msg, NodeDef) ->
+set_msg_value(Prop, Value, <<"bin">>, Msg, NodeDef) ->
     case jsbuffer_to_binary(Value) of
         {ok, Val} ->
             set_prop_value(Prop, Val, Msg);
@@ -204,7 +195,34 @@ do_set_value(Prop, Value, <<"bin">>, Msg, NodeDef) ->
             ),
             Msg
     end;
-do_set_value(
+set_msg_value(Prop, FromProp, <<"msg">>, Msg, _NodeDef) ->
+    case get_prop({ok, FromProp}, Msg) of
+        {ok, Value, _} ->
+            set_prop_value(Prop, Value, Msg);
+        _ ->
+            %% ignore missing values and don't set the corresponding
+            %% property with a "default" empty value.
+            Msg
+    end;
+set_msg_value(
+    Prop, FromProp, <<"flow">>, #{?GetWsName} = Msg, #{?GetFlowId} = _NodeDef
+) ->
+    case ered_context_flow:retrieve(WsName, FlowId, FromProp) of
+        {ok, FlowValue} ->
+            set_prop_value(Prop, FlowValue, Msg);
+        not_found ->
+            Msg
+    end;
+set_msg_value(
+    Prop, FromProp, <<"global">>, #{?GetWsName} = Msg, _NodeDef
+) ->
+    case ered_context_global:retrieve(WsName, FromProp) of
+        {ok, FlowValue} ->
+            set_prop_value(Prop, FlowValue, Msg);
+        not_found ->
+            Msg
+    end;
+set_msg_value(
     Prop,
     Func,
     <<"jsonata">>,
@@ -246,9 +264,203 @@ do_set_value(
             post_exception_or_debug(NodeDef, Msg, ErrMsg),
             throw(dont_send_message)
     end;
-do_set_value(_, _, Tot, Msg, NodeDef) ->
+set_msg_value(_, _, Tot, Msg, NodeDef) ->
     unsupported(NodeDef, Msg, jstr("set ToT: ~p", [Tot])),
     Msg.
+
+%%%
+%%% Handle setting something in the global context.
+%%%
+set_global_value(Prop, Value, <<"num">>, #{?GetWsName} = _Msg, _NodeDef) ->
+    ered_context_global:store(WsName, Prop, convert_to_num(Value));
+set_global_value(Prop, <<"iso">>, <<"date">>, #{?GetWsName} = _Msg, _NodeDef) ->
+    ered_context_global:store(WsName, Prop, timestamp(iso));
+set_global_value(Prop, _Value, <<"date">>, #{?GetWsName} = _Msg, _NodeDef) ->
+    ered_context_global:store(WsName, Prop, timestamp());
+set_global_value(Prop, Value, <<"str">>, #{?GetWsName} = _Msg, _NodeDef) ->
+    ered_context_global:store(WsName, Prop, Value);
+set_global_value(Prop, Value, <<"bool">>, #{?GetWsName} = _Msg, _NodeDef) ->
+    ered_context_global:store(WsName, Prop, to_bool(Value));
+set_global_value(Prop, Value, <<"json">>, #{?GetWsName} = _Msg, _NodeDef) ->
+    ered_context_global:store(WsName, Prop, decode_json(Value));
+set_global_value(Prop, Value, <<"bin">>, #{?GetWsName} = Msg, NodeDef) ->
+    case jsbuffer_to_binary(Value) of
+        {ok, Val} ->
+            ered_context_global:store(WsName, Prop, Val);
+        {error, Error} ->
+            unsupported(
+                NodeDef,
+                Msg,
+                jstr("buffer string: ~p in ~p", [Error, Value])
+            ),
+            unsupported
+    end;
+set_global_value(
+    Prop, MsgPropName, <<"msg">>, #{?GetWsName} = Msg, _NodeDef
+) ->
+    case get_prop({ok, MsgPropName}, Msg) of
+        {ok, Value, _} ->
+            ered_context_global:store(WsName, Prop, Value);
+        _ ->
+            undefined
+    end;
+set_global_value(
+    Prop, FromProp, <<"flow">>, #{?GetWsName} = _Msg, #{?GetFlowId} = _NodeDef
+) ->
+    case ered_context_flow:retrieve(WsName, FlowId, FromProp) of
+        {ok, FlowValue} ->
+            ered_context_global:store(WsName, Prop, FlowValue);
+        not_found ->
+            undefined
+    end;
+set_global_value(
+    Prop, FromProp, <<"global">>, #{?GetWsName} = _Msg, _NodeDef
+) ->
+    case ered_context_global:retrieve(WsName, FromProp) of
+        {ok, FlowValue} ->
+            ered_context_global:store(WsName, Prop, FlowValue);
+        not_found ->
+            undefined
+    end;
+set_global_value(
+    Prop,
+    Func,
+    <<"jsonata">>,
+    #{?GetWsName} = Msg,
+    NodeDef
+) ->
+    try
+        JSONataValue = Func(Msg),
+        ered_context_global:store(WsName, Prop, JSONataValue)
+    catch
+        error:jsonata_unsupported:Stacktrace ->
+            [H | _] = Stacktrace,
+            Error =
+                list_to_binary(
+                    io_lib:format(
+                        "jsonata unsupported function: ~p", element(3, H)
+                    )
+                ),
+            post_exception_or_debug(NodeDef, Msg, Error),
+            throw(dont_send_message);
+        error:undefined:_Stacktrace ->
+            ered_context_global:delete(WsName, Prop);
+        error:{badkey, _K}:_Stacktrace ->
+            ered_context_global:delete(WsName, Prop);
+        error:{unbound, _K}:_Stacktrace ->
+            ered_context_global:delete(WsName, Prop);
+        E:M:S ->
+            ErrMsg = jstr("jsonata exception:~n~n~p~n~n~p~n~n~p", [E, M, S]),
+            post_exception_or_debug(NodeDef, Msg, ErrMsg),
+            throw(dont_send_message)
+    end;
+set_global_value(_, _, Tot, Msg, NodeDef) ->
+    unsupported(NodeDef, Msg, jstr("Set Global: ToT: ~p", [Tot])),
+    unsupported.
+
+%%%
+%%% Handle setting something in the flow context.
+%%%
+set_flow_value(
+    Prop, Value, <<"num">>, #{?GetWsName} = _Msg, #{?GetFlowId} = _NodeDef
+) ->
+    ered_context_flow:store(WsName, FlowId, Prop, convert_to_num(Value));
+set_flow_value(
+    Prop, <<"iso">>, <<"date">>, #{?GetWsName} = _Msg, #{?GetFlowId} = _NodeDef
+) ->
+    ered_context_flow:store(WsName, FlowId, Prop, timestamp(iso));
+set_flow_value(
+    Prop, _Value, <<"date">>, #{?GetWsName} = _Msg, #{?GetFlowId} = _NodeDef
+) ->
+    ered_context_flow:store(WsName, FlowId, Prop, timestamp());
+set_flow_value(
+    Prop, Value, <<"str">>, #{?GetWsName} = _Msg, #{?GetFlowId} = _NodeDef
+) ->
+    ered_context_flow:store(WsName, FlowId, Prop, Value);
+set_flow_value(
+    Prop, Value, <<"bool">>, #{?GetWsName} = _Msg, #{?GetFlowId} = _NodeDef
+) ->
+    ered_context_flow:store(WsName, FlowId, Prop, to_bool(Value));
+set_flow_value(
+    Prop, Value, <<"json">>, #{?GetWsName} = _Msg, #{?GetFlowId} = _NodeDef
+) ->
+    ered_context_flow:store(WsName, FlowId, Prop, decode_json(Value));
+set_flow_value(
+    Prop, Value, <<"bin">>, #{?GetWsName} = Msg, #{?GetFlowId} = NodeDef
+) ->
+    case jsbuffer_to_binary(Value) of
+        {ok, Val} ->
+            ered_context_flow:store(WsName, FlowId, Prop, Val);
+        {error, Error} ->
+            unsupported(
+                NodeDef,
+                Msg,
+                jstr("buffer string: ~p in ~p", [Error, Value])
+            ),
+            unsupported
+    end;
+set_flow_value(
+    Prop, MsgPropName, <<"msg">>, #{?GetWsName} = Msg, #{?GetFlowId} = _NodeDef
+) ->
+    case get_prop({ok, MsgPropName}, Msg) of
+        {ok, Value, _} ->
+            ered_context_flow:store(WsName, FlowId, Prop, Value);
+        _ ->
+            undefined
+    end;
+set_flow_value(
+    Prop, FromProp, <<"flow">>, #{?GetWsName} = _Msg, #{?GetFlowId} = _NodeDef
+) ->
+    case ered_context_flow:retrieve(WsName, FlowId, FromProp) of
+        {ok, FlowValue} ->
+            ered_context_flow:store(WsName, FlowId, Prop, FlowValue);
+        not_found ->
+            undefined
+    end;
+set_flow_value(
+    Prop, FromProp, <<"global">>, #{?GetWsName} = _Msg, #{?GetFlowId} = _NodeDef
+) ->
+    case ered_context_global:retrieve(WsName, FromProp) of
+        {ok, FlowValue} ->
+            ered_context_flow:store(WsName, FlowId, Prop, FlowValue);
+        not_found ->
+            undefined
+    end;
+set_flow_value(
+    Prop,
+    Func,
+    <<"jsonata">>,
+    #{?GetWsName} = Msg,
+    #{?GetFlowId} = NodeDef
+) ->
+    try
+        JSONataValue = Func(Msg),
+        ered_context_flow:store(WsName, FlowId, Prop, JSONataValue)
+    catch
+        error:jsonata_unsupported:Stacktrace ->
+            [H | _] = Stacktrace,
+            Error =
+                list_to_binary(
+                    io_lib:format(
+                        "jsonata unsupported function: ~p", element(3, H)
+                    )
+                ),
+            post_exception_or_debug(NodeDef, Msg, Error),
+            throw(dont_send_message);
+        error:undefined:_Stacktrace ->
+            ered_context_flow:delete(WsName, Prop);
+        error:{badkey, _K}:_Stacktrace ->
+            ered_context_flow:delete(WsName, Prop);
+        error:{unbound, _K}:_Stacktrace ->
+            ered_context_flow:delete(WsName, Prop);
+        E:M:S ->
+            ErrMsg = jstr("jsonata exception:~n~n~p~n~n~p~n~n~p", [E, M, S]),
+            post_exception_or_debug(NodeDef, Msg, ErrMsg),
+            throw(dont_send_message)
+    end;
+set_flow_value(_, _, Tot, Msg, NodeDef) ->
+    unsupported(NodeDef, Msg, jstr("Set Flow: ToT: ~p", [Tot])),
+    unsupported.
 
 %%
 %%
@@ -265,14 +477,27 @@ handle_rules([Rule | MoreRules], Msg, NodeDef) ->
 handle_rule(<<"set">>, Rule, Msg, NodeDef) ->
     %%
     %% pt can be many things (flow,global,...) we only support
-    %% msg - at least until this comment gets removed.
+    %% msg and flow - at least until this comment gets removed
+    %% or modified.
     %%
     case maps:find(<<"pt">>, Rule) of
         {ok, <<"msg">>} ->
             {ok, Prop} = maps:find(<<"p">>, Rule),
-            {ok, Value} = maps:find(<<"to">>, Rule),
-            {ok, ToType} = maps:find(<<"tot">>, Rule),
-            do_set_value(Prop, Value, ToType, Msg, NodeDef);
+            {ok, FromProp} = maps:find(<<"to">>, Rule),
+            {ok, FromType} = maps:find(<<"tot">>, Rule),
+            set_msg_value(Prop, FromProp, FromType, Msg, NodeDef);
+        {ok, <<"flow">>} ->
+            {ok, Prop} = maps:find(<<"p">>, Rule),
+            {ok, FromProp} = maps:find(<<"to">>, Rule),
+            {ok, FromType} = maps:find(<<"tot">>, Rule),
+            set_flow_value(Prop, FromProp, FromType, Msg, NodeDef),
+            Msg;
+        {ok, <<"global">>} ->
+            {ok, Prop} = maps:find(<<"p">>, Rule),
+            {ok, FromProp} = maps:find(<<"to">>, Rule),
+            {ok, FromType} = maps:find(<<"tot">>, Rule),
+            set_global_value(Prop, FromProp, FromType, Msg, NodeDef),
+            Msg;
         PropType ->
             unsupported(
                 NodeDef,
@@ -281,16 +506,21 @@ handle_rule(<<"set">>, Rule, Msg, NodeDef) ->
             ),
             Msg
     end;
-handle_rule(<<"delete">>, Rule, Msg, NodeDef) ->
+handle_rule(<<"delete">>, Rule, #{?GetWsName} = Msg, #{?GetFlowId} = NodeDef) ->
     case maps:find(<<"pt">>, Rule) of
         {ok, <<"msg">>} ->
             delete_prop(maps:find(<<"p">>, Rule), Msg);
+        {ok, <<"flow">>} ->
+            #{<<"z">> := FlowId} = NodeDef,
+            #{<<"p">> := Prop} = Rule,
+            ered_context_flow:delete(WsName, FlowId, Prop),
+            Msg;
+        {ok, <<"global">>} ->
+            #{<<"p">> := Prop} = Rule,
+            ered_context_global:delete(WsName, Prop),
+            Msg;
         PropType ->
-            unsupported(
-                NodeDef,
-                Msg,
-                jstr("delete proptype: ~p", [PropType])
-            ),
+            unsupported(NodeDef, Msg, jstr("delete proptype: ~p", [PropType])),
             Msg
     end;
 handle_rule(<<"move">>, Rule, Msg, NodeDef) ->
