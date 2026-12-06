@@ -143,6 +143,20 @@ init([]) ->
                     restart => permanent,
                     type => worker,
                     module => [ered_websocket_manager]
+                },
+                #{
+                    id => ered_ch19_ered_context_global,
+                    start => {ered_context_global, start_link, []},
+                    restart => permanent,
+                    type => worker,
+                    module => [ered_context_global]
+                },
+                #{
+                    id => ered_ch18_ered_context_flow,
+                    start => {ered_context_flow, start_link, []},
+                    restart => permanent,
+                    type => worker,
+                    module => [ered_context_flow]
                 }
             ]
         }}.
