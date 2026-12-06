@@ -149,6 +149,64 @@ check_rule_against_msg(_Operator, _ObjectType, _, _) ->
     unsupported.
 
 %%
+%% check the global context for some rule.
+%%
+check_rule_against_global(
+    <<"notset">>, _Pt, #{<<"p">> := Prop} = _Rule, #{?GetWsName} = _Msg
+) ->
+    case ered_context_global:retrieve(WsName, Prop) of
+        not_found ->
+            true;
+        {ok, V} ->
+            {failed, jstr("Prop '~p' is defined on global '~p'", [Prop, V])}
+    end;
+check_rule_against_global(
+    <<"set">>, _Pt, #{<<"p">> := Prop} = _Rule, #{?GetWsName} = _Msg
+) ->
+    case ered_context_global:retrieve(WsName, Prop) of
+        not_found ->
+            {failed, jstr("Prop '~p' not defined on global", [Prop])};
+        {ok, _V} ->
+            true
+    end;
+check_rule_against_global(_Op, _Pt, _Rule, _Msg) ->
+    unsupported.
+
+%%
+%% Check against flow context
+%%
+check_rule_against_flow(
+    <<"notset">>, _Pt, #{<<"p">> := Prop} = _Rule, #{?GetWsName} = _Msg, FlowId
+) ->
+    case ered_context_flow:retrieve(WsName, FlowId, Prop) of
+        not_found ->
+            true;
+        {ok, V} ->
+            {failed, jstr("Prop '~p' is defined in the flow '~p'", [Prop, V])}
+    end;
+check_rule_against_flow(
+    <<"set">>, _Pt, #{<<"p">> := Prop} = _Rule, #{?GetWsName} = _Msg, FlowId
+) ->
+    case ered_context_flow:retrieve(WsName, FlowId, Prop) of
+        not_found ->
+            {failed, jstr("Prop '~p' not defined on flow", [Prop])};
+        {ok, _V} ->
+            true
+    end;
+check_rule_against_flow(
+    <<"eql">>, _Pt, #{<<"p">> := Prop} = Rule, #{?GetWsName} = Msg, FlowId
+) ->
+    case ered_context_flow:retrieve(WsName, FlowId, Prop) of
+        not_found ->
+            {failed, jstr("Prop '~p' not defined on flow", [Prop])};
+        {ok, FlowValue} ->
+            #{<<"tot">> := ToType, <<"to">> := ReqVal} = Rule,
+            eql_msg_op(Prop, FlowValue, ToType, ReqVal, Msg)
+    end;
+check_rule_against_flow(_Op, _Pt, _Rule, _Msg, _FlowId) ->
+    unsupported.
+
+%%
 %%
 match_value_on_msg(Prop, MsgVal, <<"str">>, ReqPattern, MatchVal, Msg) when
     is_integer(MsgVal)
@@ -340,11 +398,15 @@ check_rules([], _NodeDef, Msg, FailureCount, Failures, SuccessCount) ->
         <<"success_count">> => SuccessCount,
         <<"failure_count">> => FailureCount
     };
-check_rules([H | T], NodeDef, Msg, FailureCount, Failures, SuccessCount) ->
-    {ok, Op} = maps:find(<<"t">>, H),
-    {ok, Pt} = maps:find(<<"pt">>, H),
-
-    case check_rule_against_msg(Op, Pt, H, Msg) of
+check_rules(
+    [#{<<"pt">> := Pt, <<"t">> := Op} = Rule | T],
+    NodeDef,
+    Msg,
+    FailureCount,
+    Failures,
+    SuccessCount
+) when Pt =:= <<"msg">> ->
+    case check_rule_against_msg(Op, Pt, Rule, Msg) of
         true ->
             check_rules(
                 T,
@@ -360,7 +422,7 @@ check_rules([H | T], NodeDef, Msg, FailureCount, Failures, SuccessCount) ->
                 NodeDef,
                 Msg,
                 FailureCount + 1,
-                [{unsupported, H} | Failures],
+                [{unsupported, Rule} | Failures],
                 SuccessCount
             );
         {failed, ErrMsg} ->
@@ -369,7 +431,81 @@ check_rules([H | T], NodeDef, Msg, FailureCount, Failures, SuccessCount) ->
                 NodeDef,
                 Msg,
                 FailureCount + 1,
-                [{failure, H, ErrMsg} | Failures],
+                [{failure, Rule, ErrMsg} | Failures],
+                SuccessCount
+            )
+    end;
+check_rules(
+    [#{<<"pt">> := Pt, <<"t">> := Op} = Rule | T],
+    NodeDef,
+    Msg,
+    FailureCount,
+    Failures,
+    SuccessCount
+) when Pt =:= <<"global">> ->
+    case check_rule_against_global(Op, Pt, Rule, Msg) of
+        true ->
+            check_rules(
+                T,
+                NodeDef,
+                Msg,
+                FailureCount,
+                Failures,
+                SuccessCount + 1
+            );
+        unsupported ->
+            check_rules(
+                T,
+                NodeDef,
+                Msg,
+                FailureCount + 1,
+                [{unsupported, Rule} | Failures],
+                SuccessCount
+            );
+        {failed, ErrMsg} ->
+            check_rules(
+                T,
+                NodeDef,
+                Msg,
+                FailureCount + 1,
+                [{failure, Rule, ErrMsg} | Failures],
+                SuccessCount
+            )
+    end;
+check_rules(
+    [#{<<"pt">> := Pt, <<"t">> := Op} = Rule | T],
+    #{?GetFlowId} = NodeDef,
+    Msg,
+    FailureCount,
+    Failures,
+    SuccessCount
+) when Pt =:= <<"flow">> ->
+    case check_rule_against_flow(Op, Pt, Rule, Msg, FlowId) of
+        true ->
+            check_rules(
+                T,
+                NodeDef,
+                Msg,
+                FailureCount,
+                Failures,
+                SuccessCount + 1
+            );
+        unsupported ->
+            check_rules(
+                T,
+                NodeDef,
+                Msg,
+                FailureCount + 1,
+                [{unsupported, Rule} | Failures],
+                SuccessCount
+            );
+        {failed, ErrMsg} ->
+            check_rules(
+                T,
+                NodeDef,
+                Msg,
+                FailureCount + 1,
+                [{failure, Rule, ErrMsg} | Failures],
                 SuccessCount
             )
     end.
