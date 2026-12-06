@@ -298,7 +298,16 @@ flow_editor_routes() ->
         %% flow editor stuff that isn't supported yet
         {"/library/local/flows/", ered_http_nodered_empty_json, []},
 
-        {"/context/[...]", ered_http_nodered_empty_json, []},
+        {"/context/flow/:flowid", ered_http_nodered_context_handler, []},
+        {"/context/node/:nodeid", ered_http_nodered_context_handler, []},
+        {"/context/global", ered_http_nodered_context_handler, []},
+
+        %% these can be either delete or refresh requests, depending on method
+        {"/context/flow/:flowid/:paraname", ered_http_nodered_context_handler,
+            []},
+        {"/context/node/:nodeid/:paraname", ered_http_nodered_context_handler,
+            []},
+        {"/context/global/:paraname", ered_http_nodered_context_handler, []},
 
         {"/erlang-reddebug/view/view.html", ered_http_redirect,
             {permanently, "/erlang-red/debug/view/view.html"}},
