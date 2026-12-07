@@ -296,7 +296,7 @@
                 "rules": "Rules",
                 "set": "set __property__",
                 "statusset": "Status Set",
-                "unsupported": "supported rule __property__"
+                "unsupported": "unsupported rule __property__"
             },
             "status": {
                 "timeout": "No more time to waiting",

@@ -2011,6 +2011,7 @@ var initSidebarComparePullPush = () => {
             .filter(function () {
                 return $(this).attr("val") === tokenNameFromFlow;
             }).length > 0) {
+            $('#flowhub-sidebar-push-tab-panel-tokenlist').val(tokenNameFromFlow)
             $('#flowhub-sidebar-comparison-tab-panel-tokenlist').val(tokenNameFromFlow).trigger('change')
         }
     }
