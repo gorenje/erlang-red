@@ -229,6 +229,15 @@ value_for_proptype(
         _ ->
             Msg
     end;
+value_for_proptype(
+    <<"global">>, GlobalProp, Prop, _NodeDef, #{?GetWsName} = Msg
+) ->
+    case ered_context_flow:retrieve(WsName, GlobalProp) of
+        {ok, Value} ->
+            set_prop_value(Prop, Value, Msg);
+        _ ->
+            Msg
+    end;
 value_for_proptype(<<"bin">>, Value, Prop, NodeDef, Msg) ->
     case jsbuffer_to_binary(Value) of
         {ok, Val} ->
