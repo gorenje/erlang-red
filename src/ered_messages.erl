@@ -400,6 +400,8 @@ any_to_list(V) when is_list(V) ->
     V;
 any_to_list(V) when is_integer(V) ->
     integer_to_list(V);
+any_to_list(V) when is_number(V) ->
+    float_to_list(V);
 any_to_list(V) ->
     V.
 
