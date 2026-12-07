@@ -12,7 +12,8 @@
     tab_name_or_filename/2,
     flowid_from_flowdata/1,
     maybe_parse_flow_file/1,
-    disable_nodes_not_for_erlang_red/1
+    disable_nodes_not_for_erlang_red/1,
+    initial_flow_context/1
 ]).
 
 %%
@@ -186,6 +187,33 @@ keep_running([_H | T]) ->
 
 should_keep_flow_running(Ary) ->
     keep_running(find_tab_env_ary(Ary)).
+
+%%
+%%
+obtain_initial_flow_context([]) ->
+    undefined;
+obtain_initial_flow_context(
+    [#{<<"value">> := V, <<"name">> := <<"InitialFlowContext">>} | _T]
+) ->
+    try
+        decode_json(V)
+    catch
+        _E:_M:_S ->
+            undefined
+    end;
+obtain_initial_flow_context([_H | T]) ->
+    initial_flow_context(T).
+%%
+-spec initial_flow_context(
+    FlowDef :: list()
+) -> {ok, TupleList :: list()} | undefined.
+initial_flow_context(Ary) ->
+    case obtain_initial_flow_context(find_tab_env_ary(Ary)) of
+        undefined ->
+            undefined;
+        HashMap ->
+            {ok, maps:to_list(HashMap)}
+    end.
 
 %%
 %% these are test flows that are ignored as eunit tests because they are

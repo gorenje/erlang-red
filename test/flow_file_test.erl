@@ -144,6 +144,18 @@ create_test_for_flow_file([FileName | MoreFileNames], Acc) ->
 
         Pids = ered_startup:create_pids_for_nodes(FlowDefinition, WsName),
 
+        %% If there is a Initial flow context that should be loaded
+        %% then do that now.
+        case ered_flows:initial_flow_context(FlowDefinition) of
+            undefined ->
+                ignore;
+            {ok, TupleList} ->
+                [
+                    ered_context_flow:store(WsName, TabId, Key, Value)
+                 || {Key, Value} <- TupleList
+                ]
+        end,
+
         [
             ered_nodes:trigger_outgoing_messages(
                 maps:get(<<"type">>, ND), maps:get(<<"id">>, ND), WsName
@@ -159,6 +171,9 @@ create_test_for_flow_file([FileName | MoreFileNames], Acc) ->
         %% the message queues of the nodes and if all are empty
         %% it's probably safe to end the test case.
         stop_all_pids(Pids),
+
+        %% clear out the flow context for this test.
+        ered_context_flow:destroy(WsName, TabId),
 
         %% some asserts work on the stop notification, give'em
         %% time to generate their results.
@@ -219,6 +234,8 @@ create_test_for_flow_file([FileName | MoreFileNames], Acc) ->
 foreach_testflow_test_() ->
     %% pg is required for the catch nodes
     pg:start_link(),
+    ered_context_flow:start_link(),
+    ered_context_global:start_link(),
     ered_capture_io_exchange:start_link(),
     ered_config_store:start_link(),
     ered_credentials_store:start_link(),

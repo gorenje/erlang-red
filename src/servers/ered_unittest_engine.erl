@@ -31,7 +31,8 @@
     is_test_case_not_supported/1,
     parse_flow_file/1,
     should_keep_flow_running/1,
-    disable_nodes_not_for_erlang_red/1
+    disable_nodes_not_for_erlang_red/1,
+    initial_flow_context/1
 ]).
 -import(ered_nodes, [
     tabid_to_error_collector/1,
@@ -245,6 +246,7 @@ run_test_on_another_planet(FlowId, WsName, true, DefaultTimeout) ->
 ) -> any().
 run_the_test(FlowId, WsName, FlowDefinition, DefaultTimeout) ->
     FlowDef = disable_nodes_not_for_erlang_red(FlowDefinition),
+    ered_context_flow:destroy(WsName, FlowId),
 
     case should_keep_flow_running(FlowDef) of
         true ->
@@ -254,6 +256,18 @@ run_the_test(FlowId, WsName, FlowDefinition, DefaultTimeout) ->
                 FlowId,
                 <<"UnitTestEngine TestRun">>
             ),
+
+            %% If there is a Initial flow context that should be loaded
+            %% then do that now.
+            case initial_flow_context(FlowDef) of
+                undefined ->
+                    ignore;
+                {ok, TupleList} ->
+                    [
+                        ered_context_flow:store(WsName, FlowId, Key, Value)
+                     || {Key, Value} <- TupleList
+                    ]
+            end,
 
             %% Clear the message exchange so that the complete and catch
             %% nodes have a clean start.
@@ -287,6 +301,9 @@ run_the_test(FlowId, WsName, FlowDefinition, DefaultTimeout) ->
             %% the message queues of the nodes and if all are empty
             %% it's probably safe to end the test case.
             stop_all_pids(Pids, WsName),
+
+            %% clear out the flow context for this test.
+            ered_context_flow:destroy(WsName, FlowId),
 
             %% some asserts work on the stop notification, give'em
             %% time to generate their results.
