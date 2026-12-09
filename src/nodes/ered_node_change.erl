@@ -235,7 +235,13 @@ set_msg_value(
     %% "to": "$count($$.payload)",
     %% "tot": "jsonata"
     try
-        set_prop_value(Prop, Func(Msg), Msg)
+        Msg2 = ered_jsonata_compiler:add_context_provider(Msg, NodeDef),
+        case Func(Msg2) of
+            {unbound_context_key, _Name} ->
+                delete_prop(Prop, Msg);
+            JSONataValue ->
+                set_prop_value(Prop, JSONataValue, Msg)
+        end
     catch
         error:jsonata_unsupported:Stacktrace ->
             [H | _] = Stacktrace,
@@ -302,7 +308,7 @@ set_global_value(
         {ok, Value, _} ->
             ered_context_global:store(WsName, Prop, Value);
         _ ->
-            undefined
+            ered_context_global:delete(WsName, Prop)
     end;
 set_global_value(
     Prop, FromProp, <<"flow">>, #{?GetWsName} = _Msg, #{?GetFlowId} = _NodeDef
@@ -311,7 +317,7 @@ set_global_value(
         {ok, FlowValue} ->
             ered_context_global:store(WsName, Prop, FlowValue);
         not_found ->
-            undefined
+            ered_context_global:delete(WsName, Prop)
     end;
 set_global_value(
     Prop, FromProp, <<"global">>, #{?GetWsName} = _Msg, _NodeDef
@@ -320,7 +326,7 @@ set_global_value(
         {ok, FlowValue} ->
             ered_context_global:store(WsName, Prop, FlowValue);
         not_found ->
-            undefined
+            ered_context_global:delete(WsName, Prop)
     end;
 set_global_value(
     Prop,
@@ -330,8 +336,13 @@ set_global_value(
     NodeDef
 ) ->
     try
-        JSONataValue = Func(Msg),
-        ered_context_global:store(WsName, Prop, JSONataValue)
+        Msg2 = ered_jsonata_compiler:add_context_provider(Msg, NodeDef),
+        case Func(Msg2) of
+            {unbound_context_key, _Name} ->
+                ered_context_global:delete(WsName, Prop);
+            JSONataValue ->
+                ered_context_global:store(WsName, Prop, JSONataValue)
+        end
     catch
         error:jsonata_unsupported:Stacktrace ->
             [H | _] = Stacktrace,
@@ -406,7 +417,7 @@ set_flow_value(
         {ok, Value, _} ->
             ered_context_flow:store(WsName, FlowId, Prop, Value);
         _ ->
-            undefined
+            ered_context_flow:delete(WsName, FlowId, Prop)
     end;
 set_flow_value(
     Prop, FromProp, <<"flow">>, #{?GetWsName} = _Msg, #{?GetFlowId} = _NodeDef
@@ -415,7 +426,7 @@ set_flow_value(
         {ok, FlowValue} ->
             ered_context_flow:store(WsName, FlowId, Prop, FlowValue);
         not_found ->
-            undefined
+            ered_context_flow:delete(WsName, FlowId, Prop)
     end;
 set_flow_value(
     Prop, FromProp, <<"global">>, #{?GetWsName} = _Msg, #{?GetFlowId} = _NodeDef
@@ -424,7 +435,7 @@ set_flow_value(
         {ok, FlowValue} ->
             ered_context_flow:store(WsName, FlowId, Prop, FlowValue);
         not_found ->
-            undefined
+            ered_context_flow:delete(WsName, FlowId, Prop)
     end;
 set_flow_value(
     Prop,
@@ -434,8 +445,13 @@ set_flow_value(
     #{?GetFlowId} = NodeDef
 ) ->
     try
-        JSONataValue = Func(Msg),
-        ered_context_flow:store(WsName, FlowId, Prop, JSONataValue)
+        Msg2 = ered_jsonata_compiler:add_context_provider(Msg, NodeDef),
+        case Func(Msg2) of
+            {unbound_context_key, _Name} ->
+                ered_context_flow:delete(WsName, FlowId, Prop);
+            JSONataValue ->
+                ered_context_flow:store(WsName, FlowId, Prop, JSONataValue)
+        end
     catch
         error:jsonata_unsupported:Stacktrace ->
             [H | _] = Stacktrace,
@@ -448,12 +464,13 @@ set_flow_value(
             post_exception_or_debug(NodeDef, Msg, Error),
             throw(dont_send_message);
         error:undefined:_Stacktrace ->
-            ered_context_flow:delete(WsName, Prop);
+            ered_context_flow:delete(WsName, FlowId, Prop);
         error:{badkey, _K}:_Stacktrace ->
-            ered_context_flow:delete(WsName, Prop);
+            ered_context_flow:delete(WsName, FlowId, Prop);
         error:{unbound, _K}:_Stacktrace ->
-            ered_context_flow:delete(WsName, Prop);
+            ered_context_flow:delete(WsName, FlowId, Prop);
         E:M:S ->
+            ered_context_flow:delete(WsName, FlowId, Prop),
             ErrMsg = jstr("jsonata exception:~n~n~p~n~n~p~n~n~p", [E, M, S]),
             post_exception_or_debug(NodeDef, Msg, ErrMsg),
             throw(dont_send_message)
