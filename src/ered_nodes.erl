@@ -139,7 +139,8 @@ this_should_not_happen(#{<<"z">> := TabId, <<"id">> := IdStr}, Arg) ->
 
     case whereis(ErrCollector) of
         undefined ->
-            io:format("TSNH: ~s\n", [Arg]);
+            %% io:format("TSNH: ~s\n", [Arg]);
+            ignore;
         _ ->
             ErrCollector ! {it_happened, {IdStr, TabId}, Arg}
     end.
