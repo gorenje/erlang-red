@@ -26,6 +26,7 @@
     send_to_debug_sidebar/2,
     unittest_result/3,
     unsupported/3,
+    unsupported/4,
     websocket_name_from_request/1,
     ws_from/1
 ]).
@@ -82,14 +83,10 @@ node_status_clear_after(TimeMillSec, WsName, #{<<"id">> := NodeId}) ->
         fun() -> send_on_if_ws(WsName, {status, NodeId, clear}) end
     ).
 
-debug(WsName, Data, error) ->
-    send_on_if_ws(WsName, {debug, Data, error});
-debug(WsName, Data, warning) ->
-    send_on_if_ws(WsName, {debug, Data, warning});
-debug(WsName, Data, notice) ->
-    send_on_if_ws(WsName, {debug, Data, notice});
-debug(WsName, Data, normal) ->
-    send_on_if_ws(WsName, {debug, Data, normal}).
+debug(WsName, Data, Level) when
+    Level =:= error; Level =:= warning; Level =:= notice; Level =:= normal
+->
+    send_on_if_ws(WsName, {debug, Data, Level}).
 
 unittest_result(WsName, FlowId, failed) ->
     send_on_if_ws(WsName, {unittest_results, FlowId, <<"failed">>});
@@ -109,18 +106,28 @@ unittest_result(WsName, FlowId, success) ->
 %%
 %% erlfmt:ignore lined up and to attention
 unsupported(NodeDef, {websocket, WsName}, ErrMsg) ->
-    unsupported(NodeDef, #{'_ws' => WsName}, ErrMsg);
+    unsupported(NodeDef, #{'_ws' => WsName}, ErrMsg, notice);
 unsupported(NodeDef, Msg, ErrMsg) ->
-    Data = ?ObtainFrom(NodeDef)#{
-      <<"msg">> => list_to_binary(
-                     io_lib:format(
-                       "Unsupported Feature:~n~n~s~n~nNodeDef: ~p ~n~nMsg: ~p",
-                       [ErrMsg, NodeDef, Msg])
-                    ),
-      <<"format">> => <<"string">>
-     },
+    unsupported(NodeDef, Msg, ErrMsg, notice).
 
-    debug(ws_from(Msg), Data, notice).
+-spec unsupported(
+    NodeDef :: map(),
+    Msg :: map(),
+    ErrMsg :: list() | binary(),
+    Level :: notice | warning | error | normal
+) -> any().
+unsupported(NodeDef, Msg, ErrMsg, Level) ->
+    Data = ?ObtainFrom(NodeDef)#{
+        <<"msg">> => list_to_binary(
+            io_lib:format(
+                "Unsupported Feature:~n~n~s~n~nNodeDef: ~p ~n~nMsg: ~p",
+                [ErrMsg, NodeDef, Msg]
+            )
+        ),
+        <<"format">> => <<"string">>
+    },
+
+    debug(ws_from(Msg), Data, Level).
 
 %% erlfmt:ignore lined up and to attention
 send_out_debug_msg(NodeDef, Msg, ErrMsg, DebugType) ->
@@ -132,20 +139,26 @@ send_out_debug_msg(NodeDef, Msg, ErrMsg, DebugType) ->
     debug(ws_from(Msg), Data, DebugType).
 
 %% erlfmt:ignore lined up and to attention
+-spec send_out_debug_error(
+        NodeDef :: map(),
+        Msg :: map()
+) -> any().
 send_out_debug_error(NodeDef, Msg) ->
     Data = ?ObtainFrom(NodeDef)#{
-      <<"msg">>    => Msg,
-      <<"format">> => <<"error">>
-     },
-
+        <<"msg">> => Msg,
+        <<"format">> => <<"error">>
+    },
     debug(ws_from(Msg), Data, error).
 
+-spec send_out_debug_warning(
+    NodeDef :: map(),
+    Msg :: map()
+) -> any().
 send_out_debug_warning(NodeDef, Msg) ->
     Data = ?ObtainFrom(NodeDef)#{
         <<"msg">> => Msg,
         <<"format">> => <<"object">>
     },
-
     debug(ws_from(Msg), Data, warning).
 
 %%
