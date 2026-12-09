@@ -14,14 +14,25 @@
 %% This assert node is simply being reached is success, if it never receives
 %% a message, it fails.
 %%
-
+%% {
+%%     "id": "1491364b8fe993d5",
+%%     "type": "ut-assert-success",
+%%     "z": "20eeaf41372f7b17",
+%%     "name": "",
+%%     "msglimit": ">=", <<=== takes 3 values: "==", ">=" or "<="
+%%     "count": "5",
+%%     "x": 949,
+%%     "y": 733,
+%%     "wires": []
+%% },
+%%
 -import(ered_nodes, [
-    jstr/2,
-    this_should_not_happen/2
+    jstr/2
 ]).
 -import(ered_nodered_comm, [
     debug/3,
-    node_status/5
+    node_status/5,
+    assert_failure/3
 ]).
 -import(ered_messages, [
     convert_to_integer/1
@@ -40,69 +51,20 @@ start(NodeDef, _WsName) ->
 handle_event(
     {stop, WsName},
     #{
-        <<"count">> := 0,
-        '_mc_incoming' := MsgCount
-    } = NodeDef
-) when MsgCount > 0 ->
-    ?NodeStatus(jstr("assert succeed: mc ~b", [MsgCount]), "green", "ring");
-%%
-handle_event(
-    {stop, WsName},
-    #{
-        <<"count">> := 0
-    } = NodeDef
-) ->
-    this_should_not_happen(
-        NodeDef,
-        io_lib:format(
-            "Assert Error: No message received when at least one was required",
-            []
-        )
-    ),
-    ?NodeStatus("assert failed", "red", "dot");
-%%
-%% Expected message count > 0
-%%
-handle_event(
-    {stop, WsName},
-    #{
-        <<"id">> := IdStr,
-        <<"type">> := TypeStr,
         <<"count">> := ExpMsgCount,
         '_mc_incoming' := MsgCount
     } = NodeDef
-) when ExpMsgCount > 0 ->
-    case ExpMsgCount of
-        MsgCount ->
+) ->
+    case do_counts_succeed(ExpMsgCount, MsgCount, NodeDef) of
+        true ->
             ?NodeStatus("assert succeed", "green", "ring");
         _ ->
-            this_should_not_happen(
-                NodeDef,
-                io_lib:format(
-                    "Assert Error: Msg Count not matched [~p](~p) ~b != ~b\n",
-                    [TypeStr, IdStr, ExpMsgCount, MsgCount]
-                )
+            Op = binary_to_list(maps:get(<<"msglimit">>, NodeDef, <<"==">>)),
+            EMsg = jstr(
+                "Assert Success Msg Count Not Matched ~p !~s ~p",
+                [MsgCount, Op, ExpMsgCount]
             ),
-
-            Data = ?ObtainFrom(NodeDef)#{
-                <<"_alias">> => IdStr,
-                <<"topic">> => <<"">>,
-                <<"format">> => <<"string">>,
-                <<"msg">> => jstr(
-                    "Assert Success Msg Count Not Matched ~p != ~p",
-                    [ExpMsgCount, MsgCount]
-                )
-            },
-
-            debug(WsName, Data, error),
-            ?NodeStatus(
-                jstr(
-                    "assert failed: mc ~p != ~p",
-                    [ExpMsgCount, MsgCount]
-                ),
-                "red",
-                "dot"
-            )
+            assert_failure(NodeDef, WsName, EMsg)
     end,
     NodeDef;
 %%
@@ -112,21 +74,31 @@ handle_event(
     {stop, WsName},
     NodeDef
 ) ->
-    this_should_not_happen(
-        NodeDef,
-        io_lib:format(
-            "Assert Error: failed",
-            []
-        )
-    ),
-    ?NodeStatus("assert failed", "red", "dot");
+    EMsg = jstr("Unknown error occurred with ~p", [NodeDef]),
+    assert_failure(NodeDef, WsName, EMsg);
 handle_event(_, NodeDef) ->
     NodeDef.
 
 %%
 %% even though it does nothing with these messages, it still needs to
-%% recieve them, after all it counts them.
+%% receive them, after all it counts them.
 handle_msg({incoming, Msg}, NodeDef) ->
     {handled, NodeDef, Msg};
 handle_msg(_, NodeDef) ->
     {unhandled, NodeDef}.
+
+%%
+%% Helpers
+%%
+do_counts_succeed(0, MsgCount, _) ->
+    %% Zero expected means there is no message count and any value postive
+    %% value is success. Zero messages received is failure on the other hand.
+    MsgCount > 0;
+do_counts_succeed(ExpMsgCount, MsgCount, #{<<"msglimit">> := <<"==">>}) ->
+    MsgCount == ExpMsgCount;
+do_counts_succeed(ExpMsgCount, MsgCount, #{<<"msglimit">> := <<">=">>}) ->
+    MsgCount >= ExpMsgCount;
+do_counts_succeed(ExpMsgCount, MsgCount, #{<<"msglimit">> := <<"<=">>}) ->
+    MsgCount =< ExpMsgCount;
+do_counts_succeed(ExpMsgCount, MsgCount, _NodeDef) ->
+    ExpMsgCount == MsgCount.
