@@ -2,8 +2,8 @@
     "*": {
         "alt-enter": "core:click-selected-nodes-button",
         "alt-f r": "flowhub:flowhub-pull-from-store",
-        "alt-f g": "flowhub:flowhub-push-current-workspace",
-        "alt-f d": "flowhub:flowhub-compare-current-workspace",
+        "alt-f alt-g": "flowhub:flowhub-push-current-workspace",
+        "alt-f alt-d": "flowhub:flowhub-compare-current-workspace",
         "alt-p n": "presenter-mode:presenter-mode-next",
         "alt-p p": "presenter-mode:presenter-mode-previous",
         "alt-p r": "presenter-mode:presenter-mode-reset",
