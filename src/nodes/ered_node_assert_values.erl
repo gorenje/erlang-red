@@ -169,6 +169,20 @@ check_rule_against_global(
         {ok, _V} ->
             true
     end;
+check_rule_against_global(
+    <<"eql">>, _Pt, #{<<"p">> := Prop} = Rule, #{?GetWsName} = Msg
+) ->
+    case ered_context_global:retrieve(WsName, Prop) of
+        not_found ->
+            {failed,
+                jstr(
+                    "Prop '~p' not defined on global ~p",
+                    [Prop, ered_context_global:contents(WsName)]
+                )};
+        {ok, GblVal} ->
+            #{<<"tot">> := ToType, <<"to">> := ReqVal} = Rule,
+            eql_msg_op(Prop, GblVal, ToType, ReqVal, Msg)
+    end;
 check_rule_against_global(_Op, _Pt, _Rule, _Msg) ->
     unsupported.
 
@@ -189,7 +203,11 @@ check_rule_against_flow(
 ) ->
     case ered_context_flow:retrieve(WsName, FlowId, Prop) of
         not_found ->
-            {failed, jstr("Prop '~p' not defined on flow", [Prop])};
+            {failed,
+                jstr(
+                    "Prop '~p' not defined on flow ~p",
+                    [Prop, ered_context_flow:contents(WsName, FlowId)]
+                )};
         {ok, _V} ->
             true
     end;
@@ -518,21 +536,11 @@ handle_event(
 ) ->
     case maps:find('_mc_incoming', NodeDef) of
         {ok, 0} ->
-            this_should_not_happen(
-                NodeDef,
-                io_lib:format(
-                    "Assert Values Error: Node was not reached [~p](~p)\n",
-                    [TypeStr, IdStr]
-                )
+            EMsg = io_lib:format(
+                "Assert Values Error: Node was not reached [~p](~p)\n",
+                [TypeStr, IdStr]
             ),
-
-            Data = ?ObtainFrom(NodeDef)#{
-                <<"msg">> => <<"Assert Values Not Reached">>,
-                <<"format">> => <<"string">>
-            },
-
-            debug(WsName, Data, error),
-            node_status(WsName, NodeDef, "assert failed", "red", "dot");
+            assert_failure(NodeDef, WsName, EMsg);
         _ ->
             case maps:find(<<"ignore_failure_if_succeed">>, NodeDef) of
                 {ok, true} ->
