@@ -1,5 +1,7 @@
 -module(ered_node_file_in).
 
+-include("ered_nodes.hrl").
+
 -behaviour(ered_node).
 
 -export([start/2]).
@@ -105,11 +107,15 @@ get_filename(
 get_filename(
     #{
         <<"filenameType">> := <<"jsonata">>,
-        <<"filename">> := Value
+        <<"filename">> := Value,
+        ?GetFlowId
     } = NodeDef,
     Msg
 ) ->
-    case erlang_red_jsonata:execute(Value, Msg) of
+    Msg2 = ered_jsonata_compiler:add_context_provider(Msg, FlowId),
+    case erlang_red_jsonata:execute(Value, Msg2) of
+        {ok, {unbound_context_key, _KeyName}} ->
+            {ok, <<>>};
         {ok, Result} ->
             {ok, Result};
         {error, Error} ->
