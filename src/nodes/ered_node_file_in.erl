@@ -52,24 +52,25 @@ handle_event(_, NodeDef) ->
 
 %%
 %%
-handle_incoming(NodeDef, Msg) ->
+handle_msg({incoming, Msg}, NodeDef) ->
     case get_filename(NodeDef, Msg) of
         {ok, <<>>} ->
             debug_msg(NodeDef, Msg, {no_file_specified}),
-            {NodeDef, Msg};
+            {handled, NodeDef, Msg};
         {ok, FileName} ->
+            Msg2 = Msg#{<<"filename">> => FileName},
             case file:read_file(FileName) of
                 {ok, FileData} ->
-                    Msg2 = Msg#{<<"payload">> => FileData},
-                    send_msg_to_connected_nodes(NodeDef, Msg2),
-                    {NodeDef, Msg2};
+                    Msg3 = Msg2#{<<"payload">> => FileData},
+                    send_msg_to_connected_nodes(NodeDef, Msg3),
+                    {handled, NodeDef, Msg3};
                 _ ->
                     ErrMsg = jstr("File Not Found: ~p", [FileName]),
-                    post_exception_or_debug(NodeDef, Msg, ErrMsg),
-                    {NodeDef, Msg}
+                    post_exception_or_debug(NodeDef, Msg2, ErrMsg),
+                    {handled, NodeDef, Msg2}
             end;
         failed ->
-            {NodeDef, Msg};
+            {handled, NodeDef, Msg};
         Error ->
             this_should_not_happen(
                 NodeDef,
@@ -78,14 +79,8 @@ handle_incoming(NodeDef, Msg) ->
                     [NodeDef, Msg, Error]
                 )
             ),
-            {NodeDef, Msg}
-    end.
-
-%%
-%%
-handle_msg({incoming, Msg}, NodeDef) ->
-    {NodeDef2, Msg2} = handle_incoming(NodeDef, Msg),
-    {handled, NodeDef2, Msg2};
+            {handled, NodeDef, Msg}
+    end;
 handle_msg(_, NodeDef) ->
     {unhandled, NodeDef}.
 
