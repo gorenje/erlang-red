@@ -32,7 +32,7 @@
 ]).
 
 -import(ered_messages, [
-    jsonata_eval_or_error_msg/2,
+    jsonata_eval_or_error_msg/3,
     retrieve_prop_value/2
 ]).
 
@@ -166,7 +166,8 @@ send_out_debug_warning(NodeDef, Msg) ->
 send_to_debug_sidebar(
     #{
         <<"targetType">> := <<"jsonata">>,
-        <<"complete">> := Jsonata
+        <<"complete">> := Jsonata,
+        ?GetFlowId
     } = NodeDef,
     Msg
 ) ->
@@ -175,7 +176,7 @@ send_to_debug_sidebar(
     %% of "object" as opposed to "Object" (capital-o) causes less
     %% breakage. Definitely something to investigate.
     %% See info for test id: c4690c0a085d6ef5 for more details.
-    Result = jsonata_eval_or_error_msg(Jsonata, Msg),
+    Result = jsonata_eval_or_error_msg(Jsonata, Msg, FlowId),
 
     Data = ?ObtainFrom(NodeDef)#{
         <<"topic">> => ?TopicFrom(Msg),
@@ -309,6 +310,8 @@ post_exception_or_debug(NodeDef, Msg, ErrMsg) ->
 %%
 %% Helper to convert Erlang types to Node-RED debug types.
 %%
+type_to_node_red_debug_type(undefined) ->
+    <<"undefined">>;
 type_to_node_red_debug_type(V) when is_map(V) ->
     <<"Object">>;
 type_to_node_red_debug_type(V) when is_list(V) ->
