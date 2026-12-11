@@ -62,472 +62,6 @@ start(NodeDef, _WsName) ->
         NodeDef#{'_success_count' => 0, '_failures' => []}, ?MODULE
     ).
 
-debug_data(NodeDef, ErrMsg) ->
-    ?ObtainFrom(NodeDef)#{
-        <<"msg">> => ErrMsg,
-        <<"format">> => <<"string">>
-    }.
-
-%%
-%%
-check_rule_against_msg(<<"notset">>, <<"msg">>, Rule, Msg) ->
-    case get_prop(maps:find(<<"p">>, Rule), Msg) of
-        {ok, _, Prop} ->
-            {failed,
-                jstr(
-                    "Prop '~p' should not be set on Msg: ~p",
-                    [Prop, Msg]
-                )};
-        _ ->
-            true
-    end;
-check_rule_against_msg(<<"set">>, <<"msg">>, Rule, Msg) ->
-    case get_prop(maps:find(<<"p">>, Rule), Msg) of
-        {ok, _, _} ->
-            true;
-        {undefined, Prop} ->
-            {failed,
-                jstr(
-                    "Prop '~p' not set on Msg: ~p",
-                    [Prop, Msg]
-                )}
-    end;
-check_rule_against_msg(<<"noteql">>, <<"msg">>, Rule, Msg) ->
-    case get_prop(maps:find(<<"p">>, Rule), Msg) of
-        {ok, Val, Prop} ->
-            {ok, ReqVal} = maps:find(<<"to">>, Rule),
-            {ok, ToType} = maps:find(<<"tot">>, Rule),
-
-            case eql_msg_op(Prop, Val, ToType, ReqVal, Msg) of
-                true ->
-                    {failed,
-                        jstr(
-                            "Prop '~p': Unequal but same. Exp: ~n '~p' ~n Was: ~n '~p' ~n",
-                            [Prop, ReqVal, Val]
-                        )};
-                _ ->
-                    true
-            end;
-        {undefined, Prop} ->
-            {failed, jstr("Prop not set on msg: '~p'", [Prop])}
-    end;
-%% eql operator on the msg - about the only thing that is
-%% supported at the time of writing this comment.
-check_rule_against_msg(<<"eql">>, <<"msg">>, Rule, Msg) ->
-    {ok, ToType} = maps:find(<<"tot">>, Rule),
-    {ok, ReqVal} = maps:find(<<"to">>, Rule),
-
-    case get_prop(maps:find(<<"p">>, Rule), Msg) of
-        {ok, Val, Prop} ->
-            eql_msg_op(Prop, Val, ToType, ReqVal, Msg);
-        {undefined, Prop} ->
-            {failed, jstr("Prop not found on msg: '~p'", [Prop])}
-    end;
-check_rule_against_msg(<<"mth">>, <<"msg">>, Rule, Msg) ->
-    {ok, ToType} = maps:find(<<"tot">>, Rule),
-    {ok, ReqVal} = maps:find(<<"to">>, Rule),
-
-    case get_prop(maps:find(<<"p">>, Rule), Msg) of
-        {ok, PropVal, Prop} ->
-            case re:compile(ReqVal) of
-                {ok, ReqPattern} ->
-                    match_value_on_msg(
-                        Prop,
-                        PropVal,
-                        ToType,
-                        ReqPattern,
-                        ReqVal,
-                        Msg
-                    );
-                _ ->
-                    {failed, jstr("Match not RegExp: '~p'", [ReqVal])}
-            end;
-        {undefined, Prop} ->
-            {failed, jstr("Propery unfound on Msg: '~p'", [Prop])}
-    end;
-check_rule_against_msg(_Operator, _ObjectType, _, _) ->
-    unsupported.
-
-%%
-%% check the global context for some rule.
-%%
-check_rule_against_global(
-    <<"notset">>, _Pt, #{<<"p">> := Prop} = _Rule, #{?GetWsName} = _Msg
-) ->
-    case ered_context_global:retrieve(WsName, Prop) of
-        not_found ->
-            true;
-        {ok, V} ->
-            {failed, jstr("Prop '~p' is defined on global '~p'", [Prop, V])}
-    end;
-check_rule_against_global(
-    <<"set">>, _Pt, #{<<"p">> := Prop} = _Rule, #{?GetWsName} = _Msg
-) ->
-    case ered_context_global:retrieve(WsName, Prop) of
-        not_found ->
-            {failed, jstr("Prop '~p' not defined on global", [Prop])};
-        {ok, _V} ->
-            true
-    end;
-check_rule_against_global(
-    <<"eql">>, _Pt, #{<<"p">> := Prop} = Rule, #{?GetWsName} = Msg
-) ->
-    case ered_context_global:retrieve(WsName, Prop) of
-        not_found ->
-            {failed,
-                jstr(
-                    "Prop '~p' not defined on global ~p",
-                    [Prop, ered_context_global:contents(WsName)]
-                )};
-        {ok, GblVal} ->
-            #{<<"tot">> := ToType, <<"to">> := ReqVal} = Rule,
-            eql_msg_op(Prop, GblVal, ToType, ReqVal, Msg)
-    end;
-check_rule_against_global(_Op, _Pt, _Rule, _Msg) ->
-    unsupported.
-
-%%
-%% Check against flow context
-%%
-check_rule_against_flow(
-    <<"notset">>, _Pt, #{<<"p">> := Prop} = _Rule, #{?GetWsName} = _Msg, FlowId
-) ->
-    case ered_context_flow:retrieve(WsName, FlowId, Prop) of
-        not_found ->
-            true;
-        {ok, V} ->
-            {failed, jstr("Prop '~p' is defined in the flow '~p'", [Prop, V])}
-    end;
-check_rule_against_flow(
-    <<"set">>, _Pt, #{<<"p">> := Prop} = _Rule, #{?GetWsName} = _Msg, FlowId
-) ->
-    case ered_context_flow:retrieve(WsName, FlowId, Prop) of
-        not_found ->
-            {failed,
-                jstr(
-                    "Prop '~p' not defined on flow ~p",
-                    [Prop, ered_context_flow:contents(WsName, FlowId)]
-                )};
-        {ok, _V} ->
-            true
-    end;
-check_rule_against_flow(
-    <<"eql">>, _Pt, #{<<"p">> := Prop} = Rule, #{?GetWsName} = Msg, FlowId
-) ->
-    case ered_context_flow:retrieve(WsName, FlowId, Prop) of
-        not_found ->
-            {failed, jstr("Prop '~p' not defined on flow", [Prop])};
-        {ok, FlowValue} ->
-            #{<<"tot">> := ToType, <<"to">> := ReqVal} = Rule,
-            eql_msg_op(Prop, FlowValue, ToType, ReqVal, Msg)
-    end;
-check_rule_against_flow(_Op, _Pt, _Rule, _Msg, _FlowId) ->
-    unsupported.
-
-%%
-%%
-match_value_on_msg(Prop, MsgVal, <<"str">>, ReqPattern, MatchVal, Msg) when
-    is_integer(MsgVal)
-->
-    match_value_on_msg(
-        Prop,
-        integer_to_list(MsgVal),
-        <<"str">>,
-        ReqPattern,
-        MatchVal,
-        Msg
-    );
-match_value_on_msg(Prop, MsgVal, <<"str">>, ReqPattern, MatchVal, _Msg) ->
-    case re:run(any_to_list(MsgVal), ReqPattern) of
-        {match, _} ->
-            true;
-        _ ->
-            {failed,
-                jstr(
-                    "Prop '~p':~n~nNot matched.~n~nMat~n~n'~p'~n~nVal:~n~n'~p'~n~n",
-                    [Prop, MatchVal, MsgVal]
-                )}
-    end;
-match_value_on_msg(_, _, _, _, _, _) ->
-    unsupported.
-
-%%
-%%
-eql_msg_op(Prop, SrcVal, <<"jsonata">>, ReqVal, Msg) ->
-    case erlang_red_jsonata:execute(ReqVal, Msg) of
-        {ok, Result} ->
-            case is_same(Result, SrcVal) of
-                true ->
-                    true;
-                _ ->
-                    {failed,
-                        jstr(
-                            "Prop '~p'~n~nJsota: ~p~n~nExp:~n~n'~p'~n~nWas:~n~n'~p'",
-                            [Prop, ReqVal, Result, SrcVal]
-                        )}
-            end;
-        {error, Error} ->
-            {failed, Error};
-        {unsupported, Error} ->
-            {failed, Error};
-        {exception, {_E, M, _S}} ->
-            {failed, M}
-    end;
-eql_msg_op(Prop, SrcVal, <<"bin">>, ReqVal, _Msg) ->
-    case jsbuffer_to_binary(ReqVal) of
-        {ok, Val} ->
-            case is_same(Val, SrcVal) of
-                true ->
-                    true;
-                _ ->
-                    {failed,
-                        jstr(
-                            "Prop '~p':~n~nExp:~n~n'~p'~n~nWas:~n~n'~p'~n~n",
-                            [Prop, jsbuffer_to_binary(ReqVal), SrcVal]
-                        )}
-            end;
-        {error, Error} ->
-            {failed,
-                jstr(
-                    "Prop '~p':~n~nNot parsable:~n~n~p~n~nError:~n~n~p~n~n",
-                    [Prop, ReqVal, Error]
-                )}
-    end;
-eql_msg_op(Prop, SrcVal, <<"json">>, ReqVal, _Msg) ->
-    DecodedVal = decode_json(ReqVal),
-    case is_same(DecodedVal, decode_json(encode_json(SrcVal))) of
-        true ->
-            true;
-        _ ->
-            %% TODO this can and will happend as decode_json uses
-            %% TODO binary values and jsonata uses string/list values.
-            %% TODO best to refer to specific values and do a string compare
-            %% TODO is_same(..) converts binaries to lists for comparison.
-            {failed,
-                jstr(
-                    "Prop '~p':~n~nExp:~n~n'~p'~n~nWas:~n~n'~p'~n~n",
-                    [Prop, DecodedVal, decode_json(encode_json(SrcVal))]
-                )}
-    end;
-eql_msg_op(Prop, SrcVal, <<"str">>, ReqVal, _Msg) ->
-    % replace/escape all specials so that a test case can use \r \t \n for
-    % these things and it becomes visible what is desired. Ie. in the SrcVal
-    % we escape these to their visible equivalents.
-    case is_same(ReqVal, escape_specials(SrcVal)) of
-        true ->
-            true;
-        _ ->
-            {failed,
-                jstr(
-                    "Prop '~p':~n~nExp:~n~n'~p'~n~nWas:~n~n'~p'~n~n",
-                    [Prop, ReqVal, SrcVal]
-                )}
-    end;
-eql_msg_op(Prop, SrcVal, <<"bool">>, ReqVal, _Msg) ->
-    case is_same(to_bool(ReqVal), to_bool(SrcVal)) of
-        true ->
-            true;
-        _ ->
-            {failed,
-                jstr(
-                    "Prop '~p':~n~nExp:~n~n'~p'~n~nWas:~n~n'~p'~n~n",
-                    [Prop, ReqVal, SrcVal]
-                )}
-    end;
-eql_msg_op(Prop, SrcVal, <<"msg">>, ReqProp, Msg) ->
-    %% ReqProp not ReqVal because the value is actually a property name
-    %% on the message object. That property then contains the required
-    %% value.
-    %%
-    %% {
-    %%     "t": "eql",
-    %%     "p": "_msgid",
-    %%     "pt": "msg",
-    %%     "to": "originalmsgid",
-    %%     "tot": "msg"
-    %% }
-    case get_prop({ok, ReqProp}, Msg) of
-        {ok, ReqVal, _} ->
-            case is_same(ReqVal, SrcVal) of
-                true ->
-                    true;
-                _ ->
-                    {failed,
-                        jstr(
-                            "Prop '~p':~n~nExp:~n~n'~p'~n~nWas:~n~n'~p'~n~n",
-                            [Prop, ReqVal, SrcVal]
-                        )}
-            end;
-        _ ->
-            {failed, jstr("Prop not set on msg: '~p': ~p", [ReqProp, Msg])}
-    end;
-eql_msg_op(Prop, SrcVal, <<"num">>, ReqVal, _Msg) ->
-    %% "t": "eql",
-    %% "p": "payload",
-    %% "pt": "msg",
-    %% "to": "8",
-    %% "tot": "num"
-    case convert_to_num(SrcVal) of
-        {error, _} ->
-            {failed,
-                jstr(
-                    "Prop val '~p' was not a num: ~p",
-                    [Prop, SrcVal]
-                )};
-        SrcNum ->
-            case convert_to_num(ReqVal) of
-                {error, _} ->
-                    {failed,
-                        jstr(
-                            "Required val for ~p was not a num: ~p",
-                            [Prop, ReqVal]
-                        )};
-                ReqNum ->
-                    case ReqNum == SrcNum of
-                        true ->
-                            true;
-                        _ ->
-                            {failed,
-                                jstr(
-                                    "Values not equal for ~p Exp: ~p != Was: ~p",
-                                    [Prop, ReqNum, SrcNum]
-                                )}
-                    end
-            end
-    end;
-eql_msg_op(_, _, _, _, _) ->
-    unsupported.
-
-%%
-%%
-check_rules(Rules, NodeDef, Msg) ->
-    check_rules(Rules, NodeDef, Msg, 0, [], 0).
-
-check_rules([], _NodeDef, Msg, 0, _Failures, SuccessCount) ->
-    Msg#{
-        <<"assert_succeed">> => true,
-        <<"success_count">> => SuccessCount,
-        <<"failure_count">> => 0
-    };
-check_rules([], _NodeDef, Msg, FailureCount, Failures, SuccessCount) ->
-    Msg#{
-        <<"assert_succeed">> => false,
-        <<"assert_failures">> => Failures,
-        <<"success_count">> => SuccessCount,
-        <<"failure_count">> => FailureCount
-    };
-check_rules(
-    [#{<<"pt">> := Pt, <<"t">> := Op} = Rule | T],
-    NodeDef,
-    Msg,
-    FailureCount,
-    Failures,
-    SuccessCount
-) when Pt =:= <<"msg">> ->
-    case check_rule_against_msg(Op, Pt, Rule, Msg) of
-        true ->
-            check_rules(
-                T,
-                NodeDef,
-                Msg,
-                FailureCount,
-                Failures,
-                SuccessCount + 1
-            );
-        unsupported ->
-            check_rules(
-                T,
-                NodeDef,
-                Msg,
-                FailureCount + 1,
-                [{unsupported, Rule} | Failures],
-                SuccessCount
-            );
-        {failed, ErrMsg} ->
-            check_rules(
-                T,
-                NodeDef,
-                Msg,
-                FailureCount + 1,
-                [{failure, Rule, ErrMsg} | Failures],
-                SuccessCount
-            )
-    end;
-check_rules(
-    [#{<<"pt">> := Pt, <<"t">> := Op} = Rule | T],
-    NodeDef,
-    Msg,
-    FailureCount,
-    Failures,
-    SuccessCount
-) when Pt =:= <<"global">> ->
-    case check_rule_against_global(Op, Pt, Rule, Msg) of
-        true ->
-            check_rules(
-                T,
-                NodeDef,
-                Msg,
-                FailureCount,
-                Failures,
-                SuccessCount + 1
-            );
-        unsupported ->
-            check_rules(
-                T,
-                NodeDef,
-                Msg,
-                FailureCount + 1,
-                [{unsupported, Rule} | Failures],
-                SuccessCount
-            );
-        {failed, ErrMsg} ->
-            check_rules(
-                T,
-                NodeDef,
-                Msg,
-                FailureCount + 1,
-                [{failure, Rule, ErrMsg} | Failures],
-                SuccessCount
-            )
-    end;
-check_rules(
-    [#{<<"pt">> := Pt, <<"t">> := Op} = Rule | T],
-    #{?GetFlowId} = NodeDef,
-    Msg,
-    FailureCount,
-    Failures,
-    SuccessCount
-) when Pt =:= <<"flow">> ->
-    case check_rule_against_flow(Op, Pt, Rule, Msg, FlowId) of
-        true ->
-            check_rules(
-                T,
-                NodeDef,
-                Msg,
-                FailureCount,
-                Failures,
-                SuccessCount + 1
-            );
-        unsupported ->
-            check_rules(
-                T,
-                NodeDef,
-                Msg,
-                FailureCount + 1,
-                [{unsupported, Rule} | Failures],
-                SuccessCount
-            );
-        {failed, ErrMsg} ->
-            check_rules(
-                T,
-                NodeDef,
-                Msg,
-                FailureCount + 1,
-                [{failure, Rule, ErrMsg} | Failures],
-                SuccessCount
-            )
-    end.
-
 %%
 %%
 handle_event(
@@ -599,6 +133,497 @@ handle_msg(_, NodeDef) ->
 %%
 %% ------------- Helpers
 %%
+%%
+check_rules(Rules, NodeDef, Msg) ->
+    check_rules(Rules, NodeDef, Msg, 0, [], 0).
+
+check_rules([], _NodeDef, Msg, 0, _Failures, SuccessCount) ->
+    Msg#{
+        <<"assert_succeed">> => true,
+        <<"success_count">> => SuccessCount,
+        <<"failure_count">> => 0
+    };
+check_rules([], _NodeDef, Msg, FailureCount, Failures, SuccessCount) ->
+    Msg#{
+        <<"assert_succeed">> => false,
+        <<"assert_failures">> => Failures,
+        <<"success_count">> => SuccessCount,
+        <<"failure_count">> => FailureCount
+    };
+check_rules(
+    [#{<<"pt">> := Pt, <<"t">> := Op} = Rule | T],
+    #{?GetFlowId} = NodeDef,
+    Msg,
+    FailureCount,
+    Failures,
+    SuccessCount
+) when Pt =:= <<"msg">> ->
+    case check_rule_against_msg(Op, Pt, Rule, Msg, FlowId) of
+        true ->
+            check_rules(
+                T,
+                NodeDef,
+                Msg,
+                FailureCount,
+                Failures,
+                SuccessCount + 1
+            );
+        unsupported ->
+            check_rules(
+                T,
+                NodeDef,
+                Msg,
+                FailureCount + 1,
+                [{unsupported, Rule} | Failures],
+                SuccessCount
+            );
+        {failed, ErrMsg} ->
+            check_rules(
+                T,
+                NodeDef,
+                Msg,
+                FailureCount + 1,
+                [{failure, Rule, ErrMsg} | Failures],
+                SuccessCount
+            )
+    end;
+check_rules(
+    [#{<<"pt">> := Pt, <<"t">> := Op} = Rule | T],
+    #{?GetFlowId} = NodeDef,
+    Msg,
+    FailureCount,
+    Failures,
+    SuccessCount
+) when Pt =:= <<"global">> ->
+    case check_rule_against_global(Op, Pt, Rule, Msg, FlowId) of
+        true ->
+            check_rules(
+                T,
+                NodeDef,
+                Msg,
+                FailureCount,
+                Failures,
+                SuccessCount + 1
+            );
+        unsupported ->
+            check_rules(
+                T,
+                NodeDef,
+                Msg,
+                FailureCount + 1,
+                [{unsupported, Rule} | Failures],
+                SuccessCount
+            );
+        {failed, ErrMsg} ->
+            check_rules(
+                T,
+                NodeDef,
+                Msg,
+                FailureCount + 1,
+                [{failure, Rule, ErrMsg} | Failures],
+                SuccessCount
+            )
+    end;
+check_rules(
+    [#{<<"pt">> := Pt, <<"t">> := Op} = Rule | T],
+    #{?GetFlowId} = NodeDef,
+    Msg,
+    FailureCount,
+    Failures,
+    SuccessCount
+) when Pt =:= <<"flow">> ->
+    case check_rule_against_flow(Op, Pt, Rule, Msg, FlowId) of
+        true ->
+            check_rules(
+                T,
+                NodeDef,
+                Msg,
+                FailureCount,
+                Failures,
+                SuccessCount + 1
+            );
+        unsupported ->
+            check_rules(
+                T,
+                NodeDef,
+                Msg,
+                FailureCount + 1,
+                [{unsupported, Rule} | Failures],
+                SuccessCount
+            );
+        {failed, ErrMsg} ->
+            check_rules(
+                T,
+                NodeDef,
+                Msg,
+                FailureCount + 1,
+                [{failure, Rule, ErrMsg} | Failures],
+                SuccessCount
+            )
+    end.
+
+%%
+%%
+
+%%
+%% check_rule_against_msg/5
+check_rule_against_msg(
+    <<"noteql">>,
+    <<"msg">>,
+    #{<<"tot">> := ToType, <<"to">> := ReqVal} = Rule,
+    Msg,
+    FlowId
+) ->
+    case get_prop(maps:find(<<"p">>, Rule), Msg) of
+        {ok, Val, Prop} ->
+            case eql_msg_op(Prop, Val, ToType, ReqVal, Msg, FlowId) of
+                true ->
+                    {failed,
+                        jstr(
+                            "Prop '~p': Unequal but same. " ++
+                                "Exp: ~n '~p' ~n Was: ~n '~p' ~n",
+                            [Prop, ReqVal, Val]
+                        )};
+                _ ->
+                    true
+            end;
+        {undefined, Prop} ->
+            {failed, jstr("Prop not set on msg: '~p'", [Prop])}
+    end;
+check_rule_against_msg(
+    <<"eql">>,
+    <<"msg">>,
+    #{<<"tot">> := ToType, <<"to">> := ReqVal} = Rule,
+    Msg,
+    FlowId
+) ->
+    case get_prop(maps:find(<<"p">>, Rule), Msg) of
+        {ok, Val, Prop} ->
+            eql_msg_op(Prop, Val, ToType, ReqVal, Msg, FlowId);
+        {undefined, Prop} ->
+            {failed, jstr("Prop not found on msg: '~p'", [Prop])}
+    end;
+check_rule_against_msg(Op, Prop, Rule, Msg, _FlowId) ->
+    check_rule_against_msg(Op, Prop, Rule, Msg).
+
+%%
+%% check_rule_against_msg/4
+check_rule_against_msg(<<"notset">>, <<"msg">>, Rule, Msg) ->
+    case get_prop(maps:find(<<"p">>, Rule), Msg) of
+        {ok, _, Prop} ->
+            {failed,
+                jstr(
+                    "Prop '~p' should not be set on Msg: ~p",
+                    [Prop, Msg]
+                )};
+        _ ->
+            true
+    end;
+check_rule_against_msg(<<"set">>, <<"msg">>, Rule, Msg) ->
+    case get_prop(maps:find(<<"p">>, Rule), Msg) of
+        {ok, _, _} ->
+            true;
+        {undefined, Prop} ->
+            {failed,
+                jstr(
+                    "Prop '~p' not set on Msg: ~p",
+                    [Prop, Msg]
+                )}
+    end;
+check_rule_against_msg(
+    <<"mth">>,
+    <<"msg">>,
+    #{<<"tot">> := ToType, <<"to">> := ReqVal} = Rule,
+    Msg
+) ->
+    case get_prop(maps:find(<<"p">>, Rule), Msg) of
+        {ok, PropVal, Prop} ->
+            case re:compile(ReqVal) of
+                {ok, ReqPattern} ->
+                    match_value_on_msg(
+                        Prop,
+                        PropVal,
+                        ToType,
+                        ReqPattern,
+                        ReqVal,
+                        Msg
+                    );
+                _ ->
+                    {failed, jstr("Match not RegExp: '~p'", [ReqVal])}
+            end;
+        {undefined, Prop} ->
+            {failed, jstr("Propery unfound on Msg: '~p'", [Prop])}
+    end;
+check_rule_against_msg(_Op, _Ob, _Ru, _Ms) ->
+    unsupported.
+
+%%
+%% check the global context for some rule.
+%%
+check_rule_against_global(
+    <<"notset">>, _Pt, #{<<"p">> := Prop} = _Rule, #{?GetWsName} = _Msg, _FlowId
+) ->
+    case ered_context_global:retrieve(WsName, Prop) of
+        not_found ->
+            true;
+        {ok, V} ->
+            {failed, jstr("Prop '~p' is defined on global '~p'", [Prop, V])}
+    end;
+check_rule_against_global(
+    <<"set">>, _Pt, #{<<"p">> := Prop} = _Rule, #{?GetWsName} = _Msg, _FlowId
+) ->
+    case ered_context_global:retrieve(WsName, Prop) of
+        not_found ->
+            {failed, jstr("Prop '~p' not defined on global", [Prop])};
+        {ok, _V} ->
+            true
+    end;
+check_rule_against_global(
+    <<"eql">>, _Pt, #{<<"p">> := Prop} = Rule, #{?GetWsName} = Msg, FlowId
+) ->
+    case ered_context_global:retrieve(WsName, Prop) of
+        not_found ->
+            {failed, jstr("Prop '~p' not defined on global", [Prop])};
+        {ok, GblVal} ->
+            #{<<"tot">> := ToType, <<"to">> := ReqVal} = Rule,
+            eql_msg_op(Prop, GblVal, ToType, ReqVal, Msg, FlowId)
+    end;
+check_rule_against_global(_Op, _Pt, _Rule, _Msg, _FlowId) ->
+    unsupported.
+
+%%
+%% Check against flow context
+%%
+check_rule_against_flow(
+    <<"notset">>, _Pt, #{<<"p">> := Prop} = _Rule, #{?GetWsName} = _Msg, FlowId
+) ->
+    case ered_context_flow:retrieve(WsName, FlowId, Prop) of
+        not_found ->
+            true;
+        {ok, V} ->
+            {failed, jstr("Prop '~p' is defined in the flow '~p'", [Prop, V])}
+    end;
+check_rule_against_flow(
+    <<"set">>, _Pt, #{<<"p">> := Prop} = _Rule, #{?GetWsName} = _Msg, FlowId
+) ->
+    case ered_context_flow:retrieve(WsName, FlowId, Prop) of
+        not_found ->
+            {failed, jstr("Prop '~p' not defined on flow", [Prop])};
+        {ok, _V} ->
+            true
+    end;
+check_rule_against_flow(
+    <<"eql">>, _Pt, #{<<"p">> := Prop} = Rule, #{?GetWsName} = Msg, FlowId
+) ->
+    case ered_context_flow:retrieve(WsName, FlowId, Prop) of
+        not_found ->
+            {failed, jstr("Prop '~p' not defined on flow", [Prop])};
+        {ok, FlowValue} ->
+            #{<<"tot">> := ToType, <<"to">> := ReqVal} = Rule,
+            eql_msg_op(Prop, FlowValue, ToType, ReqVal, Msg, FlowId)
+    end;
+check_rule_against_flow(_Op, _Pt, _Rule, _Msg, _FlowId) ->
+    unsupported.
+
+%%
+%%
+%%%
+%%
+%%
+match_value_on_msg(Prop, MsgVal, <<"str">>, ReqPattern, MatchVal, Msg) when
+    is_integer(MsgVal)
+->
+    match_value_on_msg(
+        Prop,
+        integer_to_list(MsgVal),
+        <<"str">>,
+        ReqPattern,
+        MatchVal,
+        Msg
+    );
+match_value_on_msg(Prop, MsgVal, <<"str">>, ReqPattern, MatchVal, _Msg) ->
+    case re:run(any_to_list(MsgVal), ReqPattern) of
+        {match, _} ->
+            true;
+        _ ->
+            {failed,
+                jstr(
+                    "Prop '~p':~n~nNot matched.~n~n" ++
+                        "Mat~n~n'~p'~n~nVal:~n~n'~p'~n~n",
+                    [Prop, MatchVal, MsgVal]
+                )}
+    end;
+match_value_on_msg(_Pr, _Mv, _Ty, _Rp, _Mt, _Ms) ->
+    unsupported.
+
+%%
+%% eql_msg_op
+%% ----------------
+%%
+%% eql_msg_op/6
+eql_msg_op(Prop, SrcVal, <<"jsonata">>, ReqVal, Msg, FlowId) ->
+    Msg2 = ered_jsonata_compiler:add_context_provider(Msg, FlowId),
+    case erlang_red_jsonata:execute(ReqVal, Msg2) of
+        {ok, {unbound_context_key, KeyName}} ->
+            ErrMsg = jstr("jsonata: unbound context key '~p'", [KeyName]),
+            {failed, ErrMsg};
+        {ok, Result} ->
+            case is_same(Result, SrcVal) of
+                true ->
+                    true;
+                _ ->
+                    {failed,
+                        jstr(
+                            "Prop '~p'~n~nJsota: ~p~n~n" ++
+                                "Exp:~n~n'~p'~n~nWas:~n~n'~p'",
+                            [Prop, ReqVal, Result, SrcVal]
+                        )}
+            end;
+        {error, Error} ->
+            {failed, Error};
+        {unsupported, Error} ->
+            {failed, Error};
+        {exception, {_E, M, _S}} ->
+            {failed, M}
+    end;
+eql_msg_op(Prop, SrcVal, Type, ReqVal, Msg, _FlowId) ->
+    eql_msg_op(Prop, SrcVal, Type, ReqVal, Msg).
+
+%%
+%% eql_msg_op/5
+eql_msg_op(Prop, SrcVal, <<"msg">>, ReqProp, Msg) ->
+    %% ReqProp not ReqVal because the value is actually a property name
+    %% on the message object. That property then contains the required
+    %% value.
+    %%
+    %% {
+    %%     "t": "eql",
+    %%     "p": "_msgid",
+    %%     "pt": "msg",
+    %%     "to": "originalmsgid",
+    %%     "tot": "msg"
+    %% }
+    case get_prop({ok, ReqProp}, Msg) of
+        {ok, ReqVal, _} ->
+            case is_same(ReqVal, SrcVal) of
+                true ->
+                    true;
+                _ ->
+                    {failed,
+                        jstr(
+                            "Prop '~p':~n~nExp:~n~n'~p'~n~nWas:~n~n'~p'~n~n",
+                            [Prop, ReqVal, SrcVal]
+                        )}
+            end;
+        _ ->
+            {failed, jstr("Prop not set on msg: '~p': ~p", [ReqProp, Msg])}
+    end;
+eql_msg_op(Prop, SrcVal, Type, ReqVal, _Msg) ->
+    eql_msg_op(Prop, SrcVal, Type, ReqVal).
+
+%%
+%% eql_msg_op/4
+eql_msg_op(Prop, SrcVal, <<"bin">>, ReqVal) ->
+    case jsbuffer_to_binary(ReqVal) of
+        {ok, Val} ->
+            case is_same(Val, SrcVal) of
+                true ->
+                    true;
+                _ ->
+                    {failed,
+                        jstr(
+                            "Prop '~p':~n~nExp:~n~n'~p'~n~nWas:~n~n'~p'~n~n",
+                            [Prop, jsbuffer_to_binary(ReqVal), SrcVal]
+                        )}
+            end;
+        {error, Error} ->
+            {failed,
+                jstr(
+                    "Prop '~p':~n~nNot parsable:~n~n~p~n~nError:~n~n~p~n~n",
+                    [Prop, ReqVal, Error]
+                )}
+    end;
+eql_msg_op(Prop, SrcVal, <<"json">>, ReqVal) ->
+    DecodedVal = decode_json(ReqVal),
+    case is_same(DecodedVal, decode_json(encode_json(SrcVal))) of
+        true ->
+            true;
+        _ ->
+            %% TODO this can and will happend as decode_json uses
+            %% TODO binary values and jsonata uses string/list values.
+            %% TODO best to refer to specific values and do a string compare
+            %% TODO is_same(..) converts binaries to lists for comparison.
+            {failed,
+                jstr(
+                    "Prop '~p':~n~nExp:~n~n'~p'~n~nWas:~n~n'~p'~n~n",
+                    [Prop, DecodedVal, decode_json(encode_json(SrcVal))]
+                )}
+    end;
+eql_msg_op(Prop, SrcVal, <<"str">>, ReqVal) ->
+    % replace/escape all specials so that a test case can use \r \t \n for
+    % these things and it becomes visible what is desired. Ie. in the SrcVal
+    % we escape these to their visible equivalents.
+    case is_same(ReqVal, escape_specials(SrcVal)) of
+        true ->
+            true;
+        _ ->
+            {failed,
+                jstr(
+                    "Prop '~p':~n~nExp:~n~n'~p'~n~nWas:~n~n'~p'~n~n",
+                    [Prop, ReqVal, SrcVal]
+                )}
+    end;
+eql_msg_op(Prop, SrcVal, <<"bool">>, ReqVal) ->
+    case is_same(to_bool(ReqVal), to_bool(SrcVal)) of
+        true ->
+            true;
+        _ ->
+            {failed,
+                jstr(
+                    "Prop '~p':~n~nExp:~n~n'~p'~n~nWas:~n~n'~p'~n~n",
+                    [Prop, ReqVal, SrcVal]
+                )}
+    end;
+eql_msg_op(Prop, SrcVal, <<"num">>, ReqVal) ->
+    %% "t": "eql",
+    %% "p": "payload",
+    %% "pt": "msg",
+    %% "to": "8",
+    %% "tot": "num"
+    case convert_to_num(SrcVal) of
+        {error, _} ->
+            {failed,
+                jstr(
+                    "Prop val '~p' was not a num: ~p",
+                    [Prop, SrcVal]
+                )};
+        SrcNum ->
+            case convert_to_num(ReqVal) of
+                {error, _} ->
+                    {failed,
+                        jstr(
+                            "Required val for ~p was not a num: ~p",
+                            [Prop, ReqVal]
+                        )};
+                ReqNum ->
+                    case ReqNum == SrcNum of
+                        true ->
+                            true;
+                        _ ->
+                            {failed,
+                                jstr(
+                                    "Values not equal for ~p Exp: ~p != Was: ~p",
+                                    [Prop, ReqNum, SrcNum]
+                                )}
+                    end
+            end
+    end;
+eql_msg_op(_Pr, _Sr, _Ty, _Rq) ->
+    unsupported.
+
+%%
+%%
+%%
 
 inc_if_no_failures([]) ->
     1;
@@ -645,6 +670,14 @@ set_node_status(false, NodeDef, #{?GetWsName} = Msg) ->
 
 %%
 %%
+debug_data(NodeDef, ErrMsg) ->
+    ?ObtainFrom(NodeDef)#{
+        <<"msg">> => ErrMsg,
+        <<"format">> => <<"string">>
+    }.
+
+%%
+%%
 post_failures([], _, _) ->
     done;
 post_failures([{unsupported, Rule} | Lst], NodeDef, #{?GetWsName} = Msg) ->
@@ -655,9 +688,9 @@ post_failures([{unsupported, Rule} | Lst], NodeDef, #{?GetWsName} = Msg) ->
     assert_failure(NodeDef, WsName, ErrMsg),
     post_failures(Lst, NodeDef, Msg);
 post_failures([{failure, _Rule, ErrMsg} | Lst], NodeDef, #{?GetWsName} = Msg) ->
-    this_should_not_happen(
-        NodeDef,
-        io_lib:format("~p ~p\n", [ErrMsg, Msg])
-    ),
+    %% this_should_not_happen(
+    %%     NodeDef,
+    %%     io_lib:format("~p ~p\n", [ErrMsg, Msg])
+    %% ),
     debug(WsName, debug_data(NodeDef, ErrMsg), error),
     post_failures(Lst, NodeDef, Msg).
