@@ -250,8 +250,11 @@ value_for_proptype(<<"bin">>, Value, Prop, NodeDef, Msg) ->
             ),
             Msg
     end;
-value_for_proptype(<<"jsonata">>, Val, Prop, NodeDef, Msg) ->
-    case erlang_red_jsonata:execute(Val, Msg) of
+value_for_proptype(<<"jsonata">>, Val, Prop, #{?GetFlowId} = NodeDef, Msg) ->
+    Msg2 = ered_jsonata_compiler:add_context_provider(Msg, FlowId),
+    case erlang_red_jsonata:execute(Val, Msg2) of
+        {ok, {unbound_context_key, _KeyName}} ->
+            delete_prop(Prop, Msg);
         {ok, Result} ->
             set_prop_value(Prop, Result, Msg);
         {undefined, _Result} ->
