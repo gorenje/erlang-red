@@ -92,15 +92,16 @@ handle_msg(_, NodeDef) ->
 is_store_complete(
     #{
         <<"seqKeyType">> := <<"jsonata">>,
-        <<"seqKey">> := JsonAtaStr
+        <<"seqKey">> := JsonAtaStr,
+        ?GetFlowId
     } = NodeDef,
     [#{<<"parts">> := #{<<"count">> := Count}} | _] = Store
 ) when Count =:= length(Store) ->
     SortFun =
         fun(Msg1, Msg2) ->
             sort_by_elem(
-                erlang_red_jsonata:execute(JsonAtaStr, Msg1),
-                erlang_red_jsonata:execute(JsonAtaStr, Msg2)
+                erlang_red_jsonata:execute(JsonAtaStr, add_context(Msg1, FlowId)),
+                erlang_red_jsonata:execute(JsonAtaStr, add_context(Msg2, FlowId))
             )
         end,
     send_sorted_individual_messages(NodeDef, lists:sort(SortFun, Store)),
@@ -128,14 +129,15 @@ sort_and_send_if_list(
     Msg,
     #{
         <<"msgKeyType">> := <<"jsonata">>,
-        <<"msgKey">> := Str
+        <<"msgKey">> := Str,
+        ?GetFlowId
     } = NodeDef
 ) when is_list(Value) ->
     SortFun =
         fun(Msg1, Msg2) ->
             sort_by_elem(
-                erlang_red_jsonata:execute(Str, Msg1),
-                erlang_red_jsonata:execute(Str, Msg2)
+                erlang_red_jsonata:execute(Str, add_context(Msg1, FlowId)),
+                erlang_red_jsonata:execute(Str, add_context(Msg2, FlowId))
             )
         end,
     send_sorted(NodeDef, Msg, lists:sort(SortFun, Value));
@@ -157,7 +159,6 @@ sort_and_send_if_list(_, _, _) ->
 
 %%
 %%
-
 send_sorted_individual_messages(
     #{<<"order">> := <<"ascending">>} = NodeDef, Lst
 ) ->
@@ -173,9 +174,18 @@ send_sorted(NodeDef, Msg, Lst) ->
     send_msg_to_connected_nodes(NodeDef, Msg#{?AddPayload(lists:reverse(Lst))}).
 %%
 %%
+sort_by_elem({ok, {unbound_context_key, _KeyName}}, _) ->
+    true;
+sort_by_elem(_, {ok, {unbound_context_key, _KeyName}}) ->
+    true;
 sort_by_elem({ok, V1}, {ok, V2}) ->
     V2 > V1;
 sort_by_elem({ok, V1, _}, {ok, V2, _}) ->
     V2 > V1;
 sort_by_elem(_, _) ->
     true.
+
+%%
+%%
+add_context(Msg, FlowId) ->
+    ered_jsonata_compiler:add_context_provider(Msg, FlowId).
