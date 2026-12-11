@@ -2011,7 +2011,6 @@ var initSidebarComparePullPush = () => {
             .filter(function () {
                 return $(this).attr("val") === tokenNameFromFlow;
             }).length > 0) {
-            $('#flowhub-sidebar-push-tab-panel-tokenlist').val(tokenNameFromFlow)
             $('#flowhub-sidebar-comparison-tab-panel-tokenlist').val(tokenNameFromFlow).trigger('change')
         }
     }
@@ -2602,6 +2601,13 @@ var initSidebarComparePullPush = () => {
         // notify the user that the token (globally) has changed.
         RED.events.on("flowhub:tokenselected", (details) => {
             RED.notify("Using token <b>" + details.name + "</b>", "success");
+        })
+
+        // update the push drop down - it might well be visible
+        RED.events.on("flowhub:tokenselected", (details) => {
+            $('#flowhub-sidebar-push-tab-panel-tokenlist').val(details.name)
+            $('#flowhub-sidebar-comparison-tab-panel-tokenlist').val(details.name)
+            $('#flowhub-sidebar-pull-tab-panel-tokenlist').val(details.name)
         })
 
         // commit date field only supported on local gitstores

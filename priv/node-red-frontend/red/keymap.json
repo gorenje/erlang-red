@@ -8,6 +8,7 @@
         "alt-p p": "presenter-mode:presenter-mode-previous",
         "alt-p r": "presenter-mode:presenter-mode-reset",
         "alt-shift-p":"core:manage-palette",
+        "alt-t": "core:add-flow",
         "alt-w": "presenter-mode:delete-current-workspace",
         "ctrl-,": "core:show-user-settings",
         "ctrl-alt-l": "core:show-event-log",
