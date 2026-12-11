@@ -25,7 +25,7 @@
 %%     "complete": "true", <<--- true, "payload" or "jsonata string"
 %%     "targetType": "full", <<----- "full", "jsonata", "msg"
 %%     "statusVal": "",
-%%     "statusType": "auto", <<---- "auto" is "same as debug output" but isn't supported here.
+%%     "statusType": "auto", <<---- "auto" is "same as debug output" only partially supported
 %%     "x": 415,
 %%     "y": 277,
 %%     "wires": []
@@ -47,7 +47,7 @@
     jstr/2
 ]).
 -import(ered_messages, [
-    jsonata_eval_or_error_msg/2,
+    jsonata_eval_or_error_msg/3,
     retrieve_prop_value/2
 ]).
 
@@ -143,11 +143,24 @@ handle_status_setting(
     #{
         <<"tostatus">> := true,
         <<"statusType">> := <<"jsonata">>,
-        <<"statusVal">> := Jsonata
+        <<"statusVal">> := Jsonata,
+        ?GetFlowId
     } = NodeDef,
     #{?GetWsName} = Msg
 ) ->
-    Status = jsonata_eval_or_error_msg(Jsonata, Msg),
+    Status = jsonata_eval_or_error_msg(Jsonata, Msg, FlowId),
+    node_status(WsName, NodeDef, Status, "grey", "dot");
+handle_status_setting(
+    #{
+        <<"tostatus">> := true,
+        <<"statusType">> := <<"auto">>,
+        <<"targetType">> := <<"jsonata">>,
+        <<"statusVal">> := Jsonata,
+        ?GetFlowId
+    } = NodeDef,
+    #{?GetWsName} = Msg
+) ->
+    Status = jsonata_eval_or_error_msg(Jsonata, Msg, FlowId),
     node_status(WsName, NodeDef, Status, "grey", "dot");
 handle_status_setting(
     #{
