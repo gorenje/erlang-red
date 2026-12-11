@@ -21,7 +21,7 @@
         "plugins": [],
         "runtime": false,
         "user": false,
-        "version": "0.21.12"
+        "version": "0.21.13-rc2"
     },
     {
         "editor": true,
@@ -57,7 +57,7 @@
         "plugins": [],
         "runtime": false,
         "user": false,
-        "version": "0.16.1"
+        "version": "0.16.2"
     },
     {
         "editor": true,

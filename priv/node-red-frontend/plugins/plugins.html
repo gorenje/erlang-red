@@ -3141,11 +3141,18 @@ RED.plugins.registerPlugin("flowhub-major-sidebar-plugin", { onadd: initSidebarC
    }
 
    let sidebarInitNRv5 = () => {
-      [
+      let tabList = [
          ["MsgTrace", "fa-eyedropper"],
+         ["Obfuscation", "fa-user-secret"],
          ["Lint", "fa-magic"],
          ["Capture", "fa-camera"],
-      ].forEach((d) => {
+      ]
+
+      if (RED?.isErlangRed) {
+         tabList = tabList.filter(d => d[0] != "Obfuscation")
+      }
+
+      tabList.forEach((d) => {
          RED.sidebar.addTab({
                id: `Introspection${d[0]}`,
                label: `intro-${d[0]}`, // short name for the tab
@@ -3209,6 +3216,15 @@ RED.plugins.registerPlugin("flowhub-major-sidebar-plugin", { onadd: initSidebarC
             label: 'Lint & Trace Msg'
       });
 
+      if (!RED?.isErlangRed) {
+         // Add tab, obfuscation
+         tabs.addTab({
+               id: 'func-introspection-tab-obfuscation',
+               iconClass: 'fa fa-user-secret',
+               label: 'Obfuscation'
+         });
+      }
+      
       RED.panels.create({
         id: 'func-introspection-tab-lint',
         resize: (topSze,botSze) => {
