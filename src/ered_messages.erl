@@ -20,6 +20,7 @@
     is_same/2,
     is_not_same/2,
     jsbuffer_to_binary/1,
+    jsonata_eval_or_error_msg/3,
     jsonata_eval_or_error_msg/2,
     map_keys_to_binary/1,
     map_keys_to_list/1,
@@ -43,8 +44,14 @@
 
 %%
 %% Slim down the Jsonata call for clients.
+jsonata_eval_or_error_msg(Jsonata, Msg, FlowId) ->
+    Msg2 = ered_jsonata_compiler:add_context_provider(Msg, FlowId),
+    jsonata_eval_or_error_msg(Jsonata, Msg2).
+
 jsonata_eval_or_error_msg(Jsonata, Msg) ->
     case erlang_red_jsonata:execute(Jsonata, Msg) of
+        {ok, {unbound_context_key, _KeyName}} ->
+            undefined;
         {ok, Result} ->
             Result;
         {error, Error} ->
