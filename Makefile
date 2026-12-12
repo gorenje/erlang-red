@@ -134,6 +134,9 @@ app-start:
 app-start-loop:
 	while [ 1 ] ; do make -s app-start ; done
 
+upgrade-jsonata:
+	rebar3 upgrade erlang_red_jsonata
+
 ## rebar3 help eunit
 eunit-test:
 	rebar3 eunit
