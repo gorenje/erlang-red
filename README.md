@@ -29,8 +29,6 @@ So won't it be great to have the simplicity of low-code visual flow based progra
 Trying Erlang-Red
 ---
 
-Online: Thanks to [@mwmiller](https://github.com/mwmiller), Erlang-Red can be tested at [ered.fly.dev](https://ered.fly.dev/node-red).
-
 Locally: Using docker:
 
     docker run --interactive --tty --publish 8080:8080 gorenje/erlang-red:0.5.2
