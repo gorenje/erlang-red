@@ -40,14 +40,17 @@
 %%
 
 -import(ered_nodes, [
+    jstr/2,
     send_msg_to_connected_nodes/2
 ]).
 
 -import(ered_messages, [
+    any_to_list/1,
     get_prop/2
 ]).
 
 -import(ered_nodered_comm, [
+    post_exception_or_debug/3,
     unsupported/3
 ]).
 
@@ -68,8 +71,9 @@ handle_msg(
         '_store' := Store
     } = NodeDef
 ) ->
-    {handled, NodeDef#{'_store' => is_store_complete(NodeDef, [Msg | Store])},
-        dont_send_complete_msg};
+    {handled,
+     NodeDef#{'_store' => is_store_complete(NodeDef, Msg, [Msg | Store])},
+     dont_send_complete_msg};
 %%
 handle_msg(
     {incoming, Msg},
@@ -95,22 +99,43 @@ is_store_complete(
         <<"seqKey">> := JsonAtaStr,
         ?GetFlowId
     } = NodeDef,
+    Msg,
     [#{<<"parts">> := #{<<"count">> := Count}} | _] = Store
 ) when Count =:= length(Store) ->
     SortFun =
-        fun(Msg1, Msg2) ->
-            sort_by_elem(
-                erlang_red_jsonata:execute(JsonAtaStr, add_context(Msg1, FlowId)),
-                erlang_red_jsonata:execute(JsonAtaStr, add_context(Msg2, FlowId))
-            )
+        fun
+            (Msg1, Msg2) when is_map(Msg1), is_map(Msg2) ->
+                sort_by_elem(
+                    erlang_red_jsonata:execute(
+                        JsonAtaStr, add_context(Msg1, FlowId)
+                    ),
+                    erlang_red_jsonata:execute(
+                        JsonAtaStr, add_context(Msg2, FlowId)
+                    )
+                );
+            (_, _) ->
+                arguments_not_maps
         end,
-    send_sorted_individual_messages(NodeDef, lists:sort(SortFun, Store)),
+    try
+        send_sorted_individual_messages(NodeDef, lists:sort(SortFun, Store))
+    catch
+        error:{case_clause, jsonata_error}:_S ->
+            ErrMsg = jstr("Invalid JSONata expression in sort node:  '~s'",
+                          [any_to_list(JsonAtaStr)]),
+            post_exception_or_debug(NodeDef, Msg, ErrMsg);
+        error:{case_clause, arguments_not_maps}:_S ->
+            post_exception_or_debug(NodeDef, Msg, "JSONata arguments not maps");
+        E:M:_S ->
+            ErrMsg = jstr("~p: ~p", [E, M]),
+            post_exception_or_debug(NodeDef, Msg, ErrMsg)
+    end,
     [];
 is_store_complete(
     #{
         <<"seqKeyType">> := <<"msg">>,
         <<"seqKey">> := PropName
     } = NodeDef,
+    _Msg,
     [#{<<"parts">> := #{<<"count">> := Count}} | _] = Store
 ) when Count =:= length(Store) ->
     SortFun =
@@ -119,7 +144,7 @@ is_store_complete(
         end,
     send_sorted_individual_messages(NodeDef, lists:sort(SortFun, Store)),
     [];
-is_store_complete(_NodeDef, Store) ->
+is_store_complete(_NodeDef, _Msg, Store) ->
     Store.
 
 %%
@@ -129,18 +154,37 @@ sort_and_send_if_list(
     Msg,
     #{
         <<"msgKeyType">> := <<"jsonata">>,
-        <<"msgKey">> := Str,
+        <<"msgKey">> := JsonataStr,
         ?GetFlowId
     } = NodeDef
 ) when is_list(Value) ->
     SortFun =
-        fun(Msg1, Msg2) ->
-            sort_by_elem(
-                erlang_red_jsonata:execute(Str, add_context(Msg1, FlowId)),
-                erlang_red_jsonata:execute(Str, add_context(Msg2, FlowId))
-            )
+        fun
+            (Msg1, Msg2) when is_map(Msg1), is_map(Msg2) ->
+                sort_by_elem(
+                    erlang_red_jsonata:execute(
+                        JsonataStr, add_context(Msg1, FlowId)
+                    ),
+                    erlang_red_jsonata:execute(
+                        JsonataStr, add_context(Msg2, FlowId)
+                    )
+                );
+            (_, _) ->
+                arguments_not_maps
         end,
-    send_sorted(NodeDef, Msg, lists:sort(SortFun, Value));
+    try
+        send_sorted(NodeDef, Msg, lists:sort(SortFun, Value))
+    catch
+        error:{case_clause, jsonata_error}:_S ->
+            ErrMsg = jstr("Invalid JSONata expression in sort node: '~s'",
+                          [any_to_list(JsonataStr)]),
+            post_exception_or_debug(NodeDef, Msg, ErrMsg);
+        error:{case_clause, arguments_not_maps}:_S ->
+            post_exception_or_debug(NodeDef, Msg, "JSONata arguments not maps");
+        E:M:_S ->
+            ErrMsg = jstr("~p: ~p", [E, M]),
+            post_exception_or_debug(NodeDef, Msg, ErrMsg)
+    end;
 sort_and_send_if_list(
     {ok, Value, _},
     Msg,
@@ -174,16 +218,12 @@ send_sorted(NodeDef, Msg, Lst) ->
     send_msg_to_connected_nodes(NodeDef, Msg#{?AddPayload(lists:reverse(Lst))}).
 %%
 %%
-sort_by_elem({ok, {unbound_context_key, _KeyName}}, _) ->
-    true;
-sort_by_elem(_, {ok, {unbound_context_key, _KeyName}}) ->
-    true;
 sort_by_elem({ok, V1}, {ok, V2}) ->
     V2 > V1;
 sort_by_elem({ok, V1, _}, {ok, V2, _}) ->
     V2 > V1;
 sort_by_elem(_, _) ->
-    true.
+    jsonata_error.
 
 %%
 %%
