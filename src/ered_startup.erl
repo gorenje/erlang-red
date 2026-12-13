@@ -53,6 +53,12 @@ create_pids_for_nodes(AryAll, WsName) ->
     % as a side affect, this will drop any disabled nodes from the list.
     {Ary, Supervisors} = extract_supervisors(AryAll),
 
+    % this is required for catch nodes that are nested in groups of groups
+    % of groups ... a catch node needs to subscribe to all the nested groups
+    % that it might be listening to (because exceptions percolate up from
+    % sub-groups to parent groups).
+    {GrpsUp, GrpsDown} = extract_group_nesting(AryAll),
+
     % limit is set sufficiently large (`+ 100`) so that complex supervisor trees
     % are supported. If the limit is too small, that can lead to distractingly
     % difficult bugs to debug. The Limit is a hard upper limit on the recursion
@@ -67,17 +73,25 @@ create_pids_for_nodes(AryAll, WsName) ->
         length(Supervisors) + 100
     ),
 
-    create_pids_for_nodes(ReducedAry, [], WsName).
+    create_pids_for_nodes(ReducedAry, [], {WsName, GrpsUp, GrpsDown}).
 
-create_pids_for_nodes([], Pids, WsName) ->
+create_pids_for_nodes([], Pids, {WsName, GrpsUp, GrpsDown}) ->
+    %% give the catch nodes a change to subscribe to other nested groups
+    %% that they implicitly also listen to.
+    [
+        gen_server:call(Pid, {group_nesting, WsName, Pid, GrpsUp, GrpsDown})
+     || Pid <- Pids
+    ],
     [Pid ! {flow_started, WsName} || Pid <- Pids],
     Pids;
-create_pids_for_nodes([NodeDef | MoreNodeDefs], Pids, WsName) ->
+create_pids_for_nodes(
+    [NodeDef | MoreNodeDefs], Pids, {WsName, _GrpsUp, _GrpsDown} = Arg3
+) ->
     case spin_up_node(NodeDef, WsName) of
         {ok, Pid} ->
-            create_pids_for_nodes(MoreNodeDefs, [Pid | Pids], WsName);
+            create_pids_for_nodes(MoreNodeDefs, [Pid | Pids], Arg3);
         {error, no_id_found} ->
-            create_pids_for_nodes(MoreNodeDefs, Pids, WsName)
+            create_pids_for_nodes(MoreNodeDefs, Pids, Arg3)
     end.
 
 %%
@@ -287,6 +301,65 @@ disabled(#{<<"disabled">> := D}) when D =:= <<"true">>; D =:= true ->
     true;
 disabled(_) ->
     false.
+
+%%
+%% Groups also have a <<"g">> attribute meaning they can also be contained
+%% in a group. It is this nesting that we are extracting out here. In both
+%% directions: going down into the groups and from groups up.
+%%
+%% Imagine a nested structure like this:
+%%
+%%   +--------------------+
+%%   |  Grp1              |
+%%   |    +-------------+ |
+%%   |    | Grp2        | |
+%%   |    |   +-------+ | |
+%%   |    |   | Grp3  | | |
+%%   |    |   |       | | |
+%%   |    |   +-------+ | |
+%%   |    +-------------+ |
+%%   +--------------------+
+%%
+%% Grp3 is inside Grp2 and Grp2 is inside of Grp1
+%%
+%% This function would return this tuple:
+%%
+%% { [{Grp3, Grp2}, {Grp2, Grp1}, {Grp1, undefined}],
+%%   [{Grp2, Grp3}, {Grp1, Grp2}, {undefined, Grp1}] }.
+%%
+%% This allows the catch nodes to subscribe to all sub-groups, for example,
+%% a catch node in Grp1 would also subscribe to exceptions raised in Grp2
+%% and Grp3. And that's what this is for: to allow exception percolation up
+%% the nested groups.
+%%
+-spec extract_group_nesting(Nodes :: [map()]) ->
+    {
+        GrpsUp :: [{binary(), binary() | undefined}],
+        GrpsDown :: [{binary() | undefined, binary()}]
+    }.
+extract_group_nesting(Nodes) ->
+    extract_group_nesting(Nodes, []).
+%%
+extract_group_nesting([], GrpsUp) ->
+    GrpsDown = [{B, A} || {A, B} <- GrpsUp],
+    {GrpsUp, GrpsDown};
+extract_group_nesting(
+    [
+        #{<<"type">> := <<"group">>, <<"id">> := GrpId, <<"g">> := GrpParent}
+        | Rest
+    ],
+    GrpsUp
+) ->
+    extract_group_nesting(Rest, [{GrpId, GrpParent} | GrpsUp]);
+extract_group_nesting(
+    [
+        #{<<"type">> := <<"group">>, <<"id">> := GrpId} | Rest
+    ],
+    GrpsUp
+) ->
+    extract_group_nesting(Rest, [{GrpId, undefined} | GrpsUp]);
+extract_group_nesting([_ | Rest], GrpsUp) ->
+    extract_group_nesting(Rest, GrpsUp).
 
 %%
 %% Lookup table for mapping node type to function. Also here we respect the
