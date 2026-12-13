@@ -101,6 +101,18 @@ handle_event({registered, WsName, Pid}, NodeDef) ->
             io:format("Catch ignoring: ~p~n", [R])
     end,
     NodeDef;
+handle_event(
+    {group_nesting, WsName, Pid, _GrpsAbove, GrpsBelow},
+    #{<<"scope">> := <<"group">>, <<"g">> := MyGrp} = NodeDef
+) ->
+    %% if a group catch node also receives all exceptions from sub-groups
+    %% this is configured here by subscribing to all groups that are nested
+    %% below this group.
+    [
+        subscribe_to_exception_from_group(#{<<"g">> => Grp}, WsName, Pid)
+     || Grp <- all_sub_groups(MyGrp, GrpsBelow)
+    ],
+    NodeDef;
 handle_event(_, NodeDef) ->
     NodeDef.
 
@@ -168,3 +180,83 @@ handle_msg({exception_handled, _FromDef, _Msg, _ErrMsg}, NodeDef) ->
 %%
 handle_msg(_, NodeDef) ->
     {unhandled, NodeDef}.
+
+%%
+%% Helpers
+%%
+%%
+
+%%
+%%
+%% +----------------------------------------------------------------+
+%% | G1 Catch Node Here                                             |
+%% |                                                                |
+%% |  +-----------------+   +--------------------------------+      |
+%% |  | G2              |   | G3                             |      |
+%% |  |                 |   |   +----------------------+     |      |
+%% |  |                 |   |   | G4                   |     |      |
+%% |  |                 |   |   |   +-------------+    |     |      |
+%% |  |                 |   |   |   | G5          |    |     |      |
+%% |  |                 |   |   |   |             |    |     |      |
+%% |  |                 |   |   |   +-------------+    |     |      |
+%% |  |                 |   |   |                      |     |      |
+%% |  |                 |   |   +----------------------+     |      |
+%% |  |                 |   |                                |      |
+%% |  +-----------------+   +--------------------------------+      |
+%% |                                                                |
+%% |     +----------------------------------------------------+     |
+%% |     | G6                                                 |     |
+%% |     |                                                    |     |
+%% |     |  +--------------------+                            |     |
+%% |     |  | G7                 |       +---------------+    |     |
+%% |     |  |   +-----------+    |       |  G11          |    |     |
+%% |     |  |   | G8        |    |       |               |    |     |
+%% |     |  |   |           |    |       |               |    |     |
+%% |     |  |   |  +----+   |    |       |  +---------+  |    |     |
+%% |     |  |   |  |G9  |   |    |       |  |  G12    |  |    |     |
+%% |     |  |   |  +----+   |    |       |  |         |  |    |     |
+%% |     |  |   |           |    |       |  |         |  |    |     |
+%% |     |  |   +-----------+    |       |  |         |  |    |     |
+%% |     |  |                    |       |  |         |  |    |     |
+%% |     |  |                    |       |  |         |  |    |     |
+%% |     |  |                    |       |  |         |  |    |     |
+%% |     |  |                    |       |  |         |  |    |     |
+%% |     |  |                    |       |  |         |  |    |     |
+%% |     |  |    +------------+  |       |  |         |  |    |     |
+%% |     |  |    | G10        |  |       |  |         |  |    |     |
+%% |     |  |    |            |  |       |  |         |  |    |     |
+%% |     |  |    |  Exception |  |       |  +---------+  |    |     |
+%% |     |  |    |   Here.    |  |       |               |    |     |
+%% |     |  |    +------------+  |       |               |    |     |
+%% |     |  |                    |       |               |    |     |
+%% |     |  |                    |       |               |    |     |
+%% |     |  +--------------------+       +---------------+    |     |
+%% |     |                                                    |     |
+%% |     +----------------------------------------------------+     |
+%% |                                                                |
+%% |                                                                |
+%% +----------------------------------------------------------------+
+%%
+%% The groups down for this setup becomes:
+%%
+%% [
+%%   {G7, G10}, {G7, G8}, {G8, G9}, {G6, G7}, {G6, G11}, {G11, G12},
+%%   {G1, G2}, {G1, G3}, {G1, G6}, {G3, G4}, {G4, G5}
+%% ]
+%%
+%% The group catch node in G1 will subscribe to all groups in this
+%% diagram. However for a catch node in G7, the groups down list would be the
+%% same but the catch node would only subscribe to G8, G9 and G10 (along with
+%% G7).
+%%
+%% Return value is only the group ids of those groups that the node should
+%% subscribe to. E.g. for the G7 catch group node, this would be [G8,G9,G10].
+%%
+-spec all_sub_groups(Grp :: binary(), GrpsDown :: [{binary(), binary()}]) ->
+    [binary()] | [].
+all_sub_groups(Grp, GrpsDown) ->
+    lists:flatten(all_sub_groups_recursively(Grp, GrpsDown)).
+%%
+all_sub_groups_recursively(Grp, GrpsDown) ->
+    Subs = [SubGrp || {P, SubGrp} <- GrpsDown, P =:= Grp],
+    [[all_sub_groups_recursively(Sub, GrpsDown) || Sub <- Subs] | Subs].
