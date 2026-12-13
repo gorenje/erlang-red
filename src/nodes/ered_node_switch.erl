@@ -177,7 +177,7 @@ obtain_operator_value(<<"jsonata">>, OpVal, Msg, FlowId) ->
             {ok, undefined};
         {ok, Result} ->
             {ok, Result};
-        {undefined, Result} ->
+        {undefined, _Result} ->
             {ok, undefined};
         {error, Error} ->
             {error, jstr("jsonata term: ~p", [Error])};
