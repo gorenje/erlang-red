@@ -72,8 +72,8 @@ handle_msg(
     } = NodeDef
 ) ->
     {handled,
-     NodeDef#{'_store' => is_store_complete(NodeDef, Msg, [Msg | Store])},
-     dont_send_complete_msg};
+        NodeDef#{'_store' => is_store_complete(NodeDef, Msg, [Msg | Store])},
+        dont_send_complete_msg};
 %%
 handle_msg(
     {incoming, Msg},
@@ -120,8 +120,10 @@ is_store_complete(
         send_sorted_individual_messages(NodeDef, lists:sort(SortFun, Store))
     catch
         error:{case_clause, jsonata_error}:_S ->
-            ErrMsg = jstr("Invalid JSONata expression in sort node:  '~s'",
-                          [any_to_list(JsonAtaStr)]),
+            ErrMsg = jstr(
+                "Invalid JSONata expression in sort node:  '~s'",
+                [any_to_list(JsonAtaStr)]
+            ),
             post_exception_or_debug(NodeDef, Msg, ErrMsg);
         error:{case_clause, arguments_not_maps}:_S ->
             post_exception_or_debug(NodeDef, Msg, "JSONata arguments not maps");
@@ -176,8 +178,10 @@ sort_and_send_if_list(
         send_sorted(NodeDef, Msg, lists:sort(SortFun, Value))
     catch
         error:{case_clause, jsonata_error}:_S ->
-            ErrMsg = jstr("Invalid JSONata expression in sort node: '~s'",
-                          [any_to_list(JsonataStr)]),
+            ErrMsg = jstr(
+                "Invalid JSONata expression in sort node: '~s'",
+                [any_to_list(JsonataStr)]
+            ),
             post_exception_or_debug(NodeDef, Msg, ErrMsg);
         error:{case_clause, arguments_not_maps}:_S ->
             post_exception_or_debug(NodeDef, Msg, "JSONata arguments not maps");
