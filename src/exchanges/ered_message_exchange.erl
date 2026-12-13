@@ -95,6 +95,18 @@ subscribe_to_completed(NodeDef, WsName, Pid) ->
 %% the function still responds with 'dealt_with' because the catcher will
 %% deal with the exception.
 %%
+%% It gets worse. Groups of groups of groups ... if a group catcher is defined
+%% for a sub-group and there is a group catcher for the containing group, then
+%% both get the message if and only if, the top catch handlers handled
+%% exceptions. This of course, goes all the way to the top of any collection
+%% of nested groups, regardless of depth.
+%%
+%% This group nesting is taken care of by having group catch nodes subscribe
+%% to each sub-group. They do this at initisation. That means this exchange
+%% can continue work in a single node --> group --> flow chain when an
+%% exception happens, knowing that "phantom" group-catch nodes exist (i.e.
+%% phantom because they aren't actually included in the group!).
+%%
 -spec post_exception(
     SrcNode :: map(), SrcMsg :: map(), ErrMsg :: string() | binary()
 ) ->
@@ -182,10 +194,7 @@ handle_node_catchers({SrcNode, SrcMsg, ErrMsg, WsName}) ->
         {empty} ->
             exception;
         {ok, Members} ->
-            [
-                gen_server:cast(M, {exception, SrcNode, SrcMsg, ErrMsg})
-             || M <- Members
-            ],
+            hand_off_exception(Members, exception, SrcNode, SrcMsg, ErrMsg),
             exception_handled
     end.
 %%
@@ -205,13 +214,9 @@ handle_group_catchers({SrcNode, SrcMsg, ErrMsg, WsName}, ExceptionMsgType) ->
                 {empty} ->
                     ExceptionMsgType;
                 {ok, Members} ->
-                    [
-                        gen_server:cast(
-                            M,
-                            {ExceptionMsgType, SrcNode, SrcMsg, ErrMsg}
-                        )
-                     || M <- Members
-                    ],
+                    hand_off_exception(
+                        Members, ExceptionMsgType, SrcNode, SrcMsg, ErrMsg
+                    ),
                     exception_handled
             end;
         _ ->
@@ -237,9 +242,27 @@ handle_flow_catchers({SrcNode, SrcMsg, ErrMsg, WsName}, ExceptionMsgType) ->
                 exception_handled -> dealt_with
             end;
         {ok, Members} ->
-            [
-                gen_server:cast(M, {ExceptionMsgType, SrcNode, SrcMsg, ErrMsg})
-             || M <- Members
-            ],
+            hand_off_exception(
+                Members, ExceptionMsgType, SrcNode, SrcMsg, ErrMsg
+            ),
             dealt_with
     end.
+
+%%
+%%
+%% if this is a first time exception, then only the first catch in the
+%% list gets it as an "exception", everything else gets it as a handled
+%% exception.
+hand_off_exception(
+    [FirstMember | RestMembers], exception, SrcNode, SrcMsg, ErrMsg
+) ->
+    gen_server:cast(FirstMember, {exception, SrcNode, SrcMsg, ErrMsg}),
+    [
+        gen_server:cast(Member, {exception_handled, SrcNode, SrcMsg, ErrMsg})
+     || Member <- RestMembers
+    ];
+hand_off_exception(AllMembers, exception_handled, SrcNode, SrcMsg, ErrMsg) ->
+    [
+        gen_server:cast(Member, {exception_handled, SrcNode, SrcMsg, ErrMsg})
+     || Member <- AllMembers
+    ].
