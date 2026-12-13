@@ -79,6 +79,15 @@ handle_call({registered, _WsName, _Pid} = Msg, _From, {Module, NodeDef}) ->
     rand:seed(default),
     NodeDef2 = Module:handle_event(Msg, NodeDef),
     {reply, NodeDef2, {Module, NodeDef2}};
+handle_call(
+    {group_nesting, _WsName, _Pid, _GrpsUp, _GrpsDown} = Msg,
+    _From,
+    {Module, NodeDef}
+) ->
+    %% catch nodes need to subscribe to sub-groups for exceptions
+    %% to percolate the groups up.
+    NodeDef2 = Module:handle_event(Msg, NodeDef),
+    {reply, NodeDef2, {Module, NodeDef2}};
 handle_call(<<"get_nodedef">>, _From, {Module, NodeDef}) ->
     %% this is a cheat code to access state machine internals via a
     %% a function node in a flow.
