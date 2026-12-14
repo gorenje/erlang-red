@@ -50196,23 +50196,6 @@ RED.clipboard = (function() {
                             RED.view.focus();
                         }
                     },
-                    { // red-ui-clipboard-dialog-create-testcase
-                        id: "red-ui-clipboard-dialog-create-testcase",
-                        text: "Create Test Case",
-                        class: "primary",
-                        click: function() {
-                            // ensure that the current flow is selected and that
-                            // the json is formatted.
-                            $('#red-ui-clipboard-dialog-export-rng-flow').trigger('click')
-                            $('#red-ui-clipboard-dialog-export-fmt-mini').trigger('click')
-                            setTimeout( () => {
-                                $( this ).dialog( "close" );
-                                var data = $("#red-ui-clipboard-dialog-export-text").val();
-                                sendOffToServerAsTestCase(data);
-                                RED.view.focus();
-                            }, 500)
-                        }
-                    },
                     { // red-ui-clipboard-dialog-download
                         id: "red-ui-clipboard-dialog-download",
                         class: "primary",
@@ -56258,14 +56241,14 @@ RED.group = (function() {
                     if ((node.env || []).filter(
                         d => (d.name == "NODE_RED_ONLY" &&
                               (d.value == true || d.value == "true")))[0]) {
-                        node.name = "Node-RED Only"
+                        node.name = "Node-RED Behaviour"
                         node.dirty = true
                         RED.nodes.dirty(true)
                     }
                     if ((node.env || []).filter(
                         d => d.name == "ERED_ONLY" &&
                             (d.value == true ||d.value == "true"))[0]) {
-                        node.name = "Erlang-Red Only"
+                        node.name = "Erlang-Red Behaviour"
                         node.dirty = true
                         RED.nodes.dirty(true)
                     }
