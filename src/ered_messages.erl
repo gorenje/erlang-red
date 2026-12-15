@@ -11,6 +11,7 @@
     convert_to_integer/1,
     convert_units_to_milliseconds/2,
     create_outgoing_msg/1,
+    create_outgoing_msg/2,
     decode_json/1,
     delete_prop/2,
     encode_json/1,
@@ -369,8 +370,14 @@ delete_prop(PropName, Msg) ->
 
 %%
 %% Generate an empty message map with just an _msgid
+-spec create_outgoing_msg(
+    WsName :: atom(),
+    Content :: map()
+) -> {outgoing, Msg :: map()}.
+create_outgoing_msg(WsName, Content) ->
+    {outgoing, maps:merge(Content, ?AddWsName(#{'_msgid' => generate_id()}))}.
 create_outgoing_msg(WsName) ->
-    {outgoing, ?AddWsName(#{'_msgid' => generate_id()})}.
+    create_outgoing_msg(WsName, #{}).
 
 %%
 %%
