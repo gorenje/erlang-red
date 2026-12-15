@@ -8,7 +8,8 @@
         cowboy,
         circuits_i2c,
         erlang_red_parsers,
-        gun
+        gun,
+        erlcron
     ]},
     {env, []},
     {mod, {erlang_red, []}},
