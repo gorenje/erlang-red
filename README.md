@@ -1,9 +1,7 @@
 Erlang-Red - BEAM/Erlang backend for Node-RED
 =====
 
-[![Erlang CI](https://github.com/gorenje/erlang-red/actions/workflows/erlang.yml/badge.svg)](https://github.com/gorenje/erlang-red/actions/workflows/erlang.yml)
-
-<a href="https://hackergit.org/r/gorenje/erlang-red"><img src="https://hackergit.org/badge/gorenje/erlang-red.svg" alt="Hacker News points via HackerGit" height="20"></a>
+[![Erlang CI](https://github.com/gorenje/erlang-red/actions/workflows/erlang.yml/badge.svg)](https://github.com/gorenje/erlang-red/actions/workflows/erlang.yml) <a href="https://hackergit.org/r/gorenje/erlang-red"><img src="https://hackergit.org/badge/gorenje/erlang-red.svg" alt="Hacker News points via HackerGit" height="20"></a>
 
 
 Experimental Erlang backend to replace Node-REDs existing NodeJS backend, aiming for 100% compatibility with existing Node-RED flow code[^1].
@@ -187,6 +185,8 @@ This is a non-complete list of [nodes](src/nodes/) that partially or completely 
 | [MinifyCSS](src/nodes/ered_node_minifycss.erl) | placeholder node that passes CSS through | [Test Flow](https://flows.red-erik.org/f/73c132bb58eb7fe7) |
 | [UglifyJS](src/nodes/ered_node_uglifyjs.erl) | placeholder node that passes JS through | [Test Flow](https://flows.red-erik.org/f/73c132bb58eb7fe7) |
 | [execWithPipe](src/nodes/ered_node_execwithpipe.erl) | the same as exec node but accepts piping data into stdin | [Test Flow](https://flows.red-erik.org/f/7c65dd5f42cec099) |
+| [cronplus](src/nodes/ered_node_cronplus.erl) | basic support for crontabs, insipred by [cronplus](https://flows.nodered.org/node/node-red-contrib-cron-plus) for Node-RED and based on the [erlcron](https://github.com/erlware/erlcron) | - |
+
 
 ### Erlang specific nodes
 
