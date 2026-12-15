@@ -1,4 +1,4 @@
--module(ered_http_nodered_inject_node_button_handler).
+-module(ered_http_nodered_node_button_handler).
 
 -behaviour(cowboy_rest).
 
@@ -30,13 +30,17 @@ content_types_accepted(Req, State) ->
     {
         [
             {<<"application/json">>, handle_json_body},
-            {<<"application/json; charset=utf-8">>, handle_json_body}
+            {<<"application/json; charset=utf-8">>, handle_json_body},
+            %% cronplusinject has no content
+            {'*', handle_json_body}
         ],
         Req,
         State
     }.
 
 handle_json_body(Req, State) ->
+    %% even though this sounds like there is a JSON body with content, in
+    %% fact, there isn't. So ignore the body.
     Resp = cowboy_req:set_resp_body(<<"OK">>, Req),
     WsName = websocket_name_from_request(Req),
 

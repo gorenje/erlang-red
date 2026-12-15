@@ -249,7 +249,8 @@ flow_editor_routes() ->
         {"/settings/user", ered_http_user_settings, []},
         {"/nodes", ered_http_nodered_empty_json, []},
         {"/flows", ered_http_nodered_flow_deploy_handler, []},
-        {"/inject/:nodeid", ered_http_nodered_inject_node_button_handler, []},
+        {"/inject/:nodeid", ered_http_nodered_node_button_handler, []},
+        {"/cronplusinject/:nodeid", ered_http_nodered_node_button_handler, []},
 
         {"/debug/view/debug-utils.js", cowboy_static,
             {priv_file, erlang_red,
