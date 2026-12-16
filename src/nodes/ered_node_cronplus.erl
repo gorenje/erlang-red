@@ -143,23 +143,20 @@ handle_event(
     %% job automagically.
     [FirstAgentRef | _] =
         CronRefs = [
-            erlcron:cron(CronExpr, fun() ->
-                AgentPid = obtain_agent_pid(self()),
-
+            erlcron:cron(CronExpr, fun(JobRef, Time) ->
                 case is_process_alive(NodePid) of
                     true ->
                         Params = #{
                             PropName => #{
-                                <<"triggerTimestamp">> =>
-                                    erlang:system_time(millisecond),
+                                <<"triggerTimestamp">> => Time,
                                 <<"config">> => Cfg,
                                 <<"status">> => #{
-                                    <<"agent_pid">> => AgentPid
+                                    <<"job_ref">> => JobRef
                                 }
                             },
                             <<"scheduledEvent">> => true,
                             <<"topic">> => Topic,
-                            '_cron_agent_pid' => AgentPid
+                           '_cron_job_ref' => JobRef
                         },
 
                         gen_server:cast(
@@ -167,7 +164,7 @@ handle_event(
                             create_outgoing_msg(WsName, Params)
                         );
                     false ->
-                        ecrn_agent:cancel(AgentPid)
+                        erlcron:cancel(JobRef)
                 end
             end)
          || #{<<"expression">> := CronExpr, <<"topic">> := Topic} = Cfg <-
@@ -203,7 +200,7 @@ handle_msg(
         #{
             ?GetWsName,
             <<"topic">> := Topic,
-            '_cron_agent_pid' := AgentPid
+            '_cron_job_ref' := JobRef
         } = Msg},
     NodeDef
 ) ->
@@ -213,6 +210,7 @@ handle_msg(
     %% here directly.
     post_completed(NodeDef, Msg),
 
+    AgentPid = ecrn_reg:get(JobRef),
     %% update node status with the next firing
     node_status(WsName, NodeDef, status_line(Topic, AgentPid), "blue", "dot"),
 
@@ -254,15 +252,6 @@ handle_msg(_, NodeDef) ->
 
 %%
 %% Helpers
-%%
-obtain_agent_pid(FuncPid) ->
-    %% erlcron has an agent that triggers this function but as a child
-    %% process. We need the parent PID of the agent to get the details
-    %% on next triggering and co.
-    {dictionary, Lst} = lists:keyfind(dictionary, 1, process_info(FuncPid)),
-    {'$ancestors', [AgentPid | _Rest]} = lists:keyfind('$ancestors', 1, Lst),
-    AgentPid.
-
 %%
 status_line(Topic, AgentPid) ->
     NextRun = ecrn_util:epoch_to_datetime_string(ecrn_agent:next_run(AgentPid)),
