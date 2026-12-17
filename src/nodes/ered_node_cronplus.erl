@@ -156,7 +156,7 @@ handle_event(
                             },
                             <<"scheduledEvent">> => true,
                             <<"topic">> => Topic,
-                           '_cron_job_ref' => JobRef
+                            '_cron_job_ref' => JobRef
                         },
 
                         gen_server:cast(
