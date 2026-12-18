@@ -436,6 +436,7 @@ node_type_to_module(<<"UglifyJS">>)          -> ered_node_uglifyjs;
 node_type_to_module(<<"MinifyCSS">>)         -> ered_node_minifycss;
 node_type_to_module(<<"execWithPipe">>)      -> ered_node_execwithpipe;
 node_type_to_module(<<"cronplus">>)          -> ered_node_cronplus;
+node_type_to_module(<<"xml">>)               -> ered_node_xml;
 
 %% TODO: don't do this again! The kafka nodes are based on an existing
 %% TODO: Node-RED node package --> @asinino/node-red-kafkajs that uses

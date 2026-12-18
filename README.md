@@ -142,50 +142,51 @@ This is a non-complete list of [nodes](src/nodes/) that partially or completely 
 
 | Node | Comment | Example Flow |
 | ---- | ------- | ------------ |
-| [batch](src/nodes/ered_node_batch.erl) | Mark messages as belonging to a batch and buffer messages until batches are completed. | [Flow](https://flows.red-erik.org/f/1658196c31549916) |
-| [binary](src/nodes/ered_node_binary.erl) | parser and match binary data using [Packet]() definitions. | [Flow](https://flows.red-erik.org/f/fbd5864f413917b8) |
-| [catch](src/nodes/ered_node_catch.erl) | catches exception of selected nodes and of entire flows but not groups | [Flow](https://flows.red-erik.org/f/71f65246c742cfc9) |
-| [change](src/nodes/ered_node_change.erl) | supports many operators but not all. JSONata in basic form is also supported. | [Flow](https://flows.red-erik.org/f/12572f9ac11e1786) |
-| [complete](src/nodes/ered_node_complete.erl) | is available and can be used on certain nodes, not all | [Flow](https://flows.red-erik.org/f/b723353a316fa50e) |
-| [csv](src/nodes/ered_node_csv.erl) | initial RFC4180 decoder working, supports only comma separator | [Flow](https://flows.red-erik.org/f/16b0bc0cdb0c5807) |
-| [debug](src/nodes/ered_node_debug.erl) | only debugs the entire message, individal msg properties aren't supported. msg count as status is supported. | [Flow](https://flows.red-erik.org/f/b2a67e301fabab0e) |
-| [delay](src/nodes/ered_node_delay.erl) | supported static delay not dynamic delay set via `msg.delay` | [Flow](https://flows.red-erik.org/f/9d11bfc3a6d88535) |
-| [exec](src/nodes/ered_node_exec.erl) | executing and killing commands is supported  but only for commands in spawn mode and set on the node. Appending arguments to commands isn't supported. Timeouts are supported. Kill messages are also supported. | [Flow](https://flows.red-erik.org/f/090eb2d5d71fd45f) |
+| [batch](src/nodes/ered_node_batch.erl) | Mark messages as belonging to a batch and buffer messages until batches are completed. | [Flow](https://tests.erlang-red.org/f/1658196c31549916) |
+| [binary](src/nodes/ered_node_binary.erl) | parser and match binary data using [Packet]() definitions. | [Flow](https://tests.erlang-red.org/f/fbd5864f413917b8) |
+| [catch](src/nodes/ered_node_catch.erl) | catches exception of selected nodes and of entire flows but not groups | [Flow](https://tests.erlang-red.org/f/71f65246c742cfc9) |
+| [change](src/nodes/ered_node_change.erl) | supports many operators but not all. JSONata in basic form is also supported. | [Flow](https://tests.erlang-red.org/f/12572f9ac11e1786) |
+| [complete](src/nodes/ered_node_complete.erl) | is available and can be used on certain nodes, not all | [Flow](https://tests.erlang-red.org/f/b723353a316fa50e) |
+| [csv](src/nodes/ered_node_csv.erl) | initial RFC4180 decoder working, supports only comma separator | [Flow](https://tests.erlang-red.org/f/16b0bc0cdb0c5807) |
+| [debug](src/nodes/ered_node_debug.erl) | only debugs the entire message, individal msg properties aren't supported. msg count as status is supported. | [Flow](https://tests.erlang-red.org/f/b2a67e301fabab0e) |
+| [delay](src/nodes/ered_node_delay.erl) | supported static delay not dynamic delay set via `msg.delay` | [Flow](https://tests.erlang-red.org/f/9d11bfc3a6d88535) |
+| [exec](src/nodes/ered_node_exec.erl) | executing and killing commands is supported  but only for commands in spawn mode and set on the node. Appending arguments to commands isn't supported. Timeouts are supported. Kill messages are also supported. | [Flow](https://tests.erlang-red.org/f/090eb2d5d71fd45f) |
 | [file](src/nodes/ered_node_file.erl) | write and delete files anywhere on disk | TBD |
-| [file in](src/nodes/ered_node_file_in.erl) | working for files located in `/priv` | [Flow](https://flows.red-erik.org/f/538be5947c639b32) |
-| [filter](src/nodes/ered_node_rbe.erl) | filter messages based on value changes | [Flow](https://flows.red-erik.org/f/cef9dd7dc179b8b3) |
-| [function](src/nodes/ered_node_function.erl) | working for any Erlang. Stop and start also respected. Timeout and more than one output port isn't supported. | [Flow](https://flows.red-erik.org/f/3bba732ae17b01a9) |
-| [http in](src/nodes/ered_node_http_in.erl) | working for GET and POST, not available for PUT,DELETE etc | [Flow](https://flows.red-erik.org/f/64445798b59d2630) |
-| [http request](src/nodes/ered_node_http_request.erl) | basic support for doing rrequests, anything complex probably won't work | [Flow](https://flows.red-erik.org/f/27804627fb8f56bd) |
-| [http response](src/nodes/ered_node_http_response.erl) | working | [Flow](https://flows.red-erik.org/f/44f12f6e4a455084) |
-| [i2c out](src/nodes/ered_node_i2c_out.erl) | Very initial and very basic I2C out node | [Flow](https://flows.red-erik.org/f/ea246f68766c8632) |
-| [inject](src/nodes/ered_node_inject.erl) | working for most types except for flow, global ... | [Flow](https://flows.red-erik.org/f/7e1d04570c6bdff9) |
-| [join](src/nodes/ered_node_join.erl) | *manual arrays of count X* is working, `parts` isn't supported  | [Flow](https://flows.red-erik.org/f/987cd33b9cda8529) |
-| [json](src/nodes/ered_node_json.erl) | working | [Flow](https://flows.red-erik.org/f/c4690c0a085d6ef5) |
-| [junction](src/nodes/ered_node_junction.erl) | working | [Flow](https://flows.red-erik.org/f/e1ced3b16782f7c8) |
-| [link call](src/nodes/ered_node_link_call.erl) | working - dynamic & static calls and timeout is respected | [Flow](https://flows.red-erik.org/f/c6ee6e89a51c98fc) |
-| [link in](src/nodes/ered_node_link_in.erl) | working | [Flow](https://flows.red-erik.org/f/8a627c9bfe3b4aff) |
-| [link out](src/nodes/ered_node_link_out.erl) | working | [Flow](https://flows.red-erik.org/f/bbb1fc2d47c3cd5f) |
-| [markdown](src/nodes/ered_node_markdown.erl) | working and supports whatever [earmark](https://github.com/pragdave/earmark) supports. | [Flow](https://flows.red-erik.org/f/90c1ce90f8af227f) |
-| [mqtt in](src/nodes/ered_node_mqtt_in.erl) | should be working | [Flow](https://flows.red-erik.org/f/486c1412721bb241) |
-| [mqtt out](src/nodes/ered_node_mqtt_out.erl) | should be working | [Flow](https://flows.red-erik.org/f/486c1412721bb241) |
-| [noop](src/nodes/ered_node_noop.erl) | doing nothing is very much supported | [Flow](https://flows.red-erik.org/f/2c5903c9e50d0648) |
-| [range](src/nodes/ered_node_range.erl) | range node is used to map between two different value ranges. | [Flow](https://flows.red-erik.org/f/ae38b2dbd23d1681) |
-| [sort](src/nodes/ered_node_sort.erl) | basic sort function implemented | [Flow](https://flows.red-erik.org/f/b7ebaf91f4d66ab3) |
-| [split](src/nodes/ered_node_split.erl) | splitting arrays into individual messages is supported, string, buffers and objects aren't. | [Flow](https://flows.red-erik.org/f/b1430ea37ba7cc19) |
-| [status](src/nodes/ered_node_status.erl) | working | [Flow](https://flows.red-erik.org/f/a916165378c446e3) |
-| [switch](src/nodes/ered_node_switch.erl) | most operators work along with basic JSONata expressions  | [Flow](https://flows.red-erik.org/f/3edda6bd788f88c2) |
-| [tcp in](src/nodes/ered_node_tcp_in.erl) | Tcp in node supports starting a TCP/IP server listening on a specific port.  | [Flow](https://flows.red-erik.org/f/bff27e059752cb60) |
-| [tcp out](src/nodes/ered_node_tcp_out.erl) | Tcp out node that currently only supports the reply-to node to respond to an existing tcp in connections.  | [Flow](https://flows.red-erik.org/f/bff27e059752cb60) |
-| [tcp request](src/nodes/ered_node_tcp_request.erl) | Tcp request node for connecting and communicating with Tcp listners. | [Flow](https://flows.red-erik.org/f/84a5a362cafe703f) |
-| [template](src/nodes/ered_node_template.erl) | mustache templating is working but parsing into JSON or YAML isn't supported | [Flow](https://flows.red-erik.org/f/3ed472eab9503b4f) |
-| [trigger](src/nodes/ered_node_trigger.erl) | the default settings should work | [Flow](https://flows.red-erik.org/f/1566e453a88578a9) |
+| [file in](src/nodes/ered_node_file_in.erl) | working for files located in `/priv` | [Flow](https://tests.erlang-red.org/f/538be5947c639b32) |
+| [filter](src/nodes/ered_node_rbe.erl) | filter messages based on value changes | [Flow](https://tests.erlang-red.org/f/cef9dd7dc179b8b3) |
+| [function](src/nodes/ered_node_function.erl) | working for any Erlang. Stop and start also respected. Timeout and more than one output port isn't supported. | [Flow](https://tests.erlang-red.org/f/3bba732ae17b01a9) |
+| [http in](src/nodes/ered_node_http_in.erl) | working for GET and POST, not available for PUT,DELETE etc | [Flow](https://tests.erlang-red.org/f/64445798b59d2630) |
+| [http request](src/nodes/ered_node_http_request.erl) | basic support for doing rrequests, anything complex probably won't work | [Flow](https://tests.erlang-red.org/f/27804627fb8f56bd) |
+| [http response](src/nodes/ered_node_http_response.erl) | working | [Flow](https://tests.erlang-red.org/f/44f12f6e4a455084) |
+| [i2c out](src/nodes/ered_node_i2c_out.erl) | Very initial and very basic I2C out node | [Flow](https://tests.erlang-red.org/f/ea246f68766c8632) |
+| [inject](src/nodes/ered_node_inject.erl) | working for most types except for flow, global ... | [Flow](https://tests.erlang-red.org/f/7e1d04570c6bdff9) |
+| [join](src/nodes/ered_node_join.erl) | *manual arrays of count X* is working, `parts` isn't supported  | [Flow](https://tests.erlang-red.org/f/987cd33b9cda8529) |
+| [json](src/nodes/ered_node_json.erl) | working | [Flow](https://tests.erlang-red.org/f/c4690c0a085d6ef5) |
+| [junction](src/nodes/ered_node_junction.erl) | working | [Flow](https://tests.erlang-red.org/f/e1ced3b16782f7c8) |
+| [link call](src/nodes/ered_node_link_call.erl) | working - dynamic & static calls and timeout is respected | [Flow](https://tests.erlang-red.org/f/c6ee6e89a51c98fc) |
+| [link in](src/nodes/ered_node_link_in.erl) | working | [Flow](https://tests.erlang-red.org/f/8a627c9bfe3b4aff) |
+| [link out](src/nodes/ered_node_link_out.erl) | working | [Flow](https://tests.erlang-red.org/f/bbb1fc2d47c3cd5f) |
+| [markdown](src/nodes/ered_node_markdown.erl) | working and supports whatever [earmark](https://github.com/pragdave/earmark) supports. | [Flow](https://tests.erlang-red.org/f/90c1ce90f8af227f) |
+| [mqtt in](src/nodes/ered_node_mqtt_in.erl) | should be working | [Flow](https://tests.erlang-red.org/f/486c1412721bb241) |
+| [mqtt out](src/nodes/ered_node_mqtt_out.erl) | should be working | [Flow](https://tests.erlang-red.org/f/486c1412721bb241) |
+| [noop](src/nodes/ered_node_noop.erl) | doing nothing is very much supported | [Flow](https://tests.erlang-red.org/f/2c5903c9e50d0648) |
+| [range](src/nodes/ered_node_range.erl) | range node is used to map between two different value ranges. | [Flow](https://tests.erlang-red.org/f/ae38b2dbd23d1681) |
+| [sort](src/nodes/ered_node_sort.erl) | basic sort function implemented | [Flow](https://tests.erlang-red.org/f/b7ebaf91f4d66ab3) |
+| [split](src/nodes/ered_node_split.erl) | splitting arrays into individual messages is supported, string, buffers and objects aren't. | [Flow](https://tests.erlang-red.org/f/b1430ea37ba7cc19) |
+| [status](src/nodes/ered_node_status.erl) | working | [Flow](https://tests.erlang-red.org/f/a916165378c446e3) |
+| [switch](src/nodes/ered_node_switch.erl) | most operators work along with basic JSONata expressions  | [Flow](https://tests.erlang-red.org/f/3edda6bd788f88c2) |
+| [tcp in](src/nodes/ered_node_tcp_in.erl) | Tcp in node supports starting a TCP/IP server listening on a specific port.  | [Flow](https://tests.erlang-red.org/f/bff27e059752cb60) |
+| [tcp out](src/nodes/ered_node_tcp_out.erl) | Tcp out node that currently only supports the reply-to node to respond to an existing tcp in connections.  | [Flow](https://tests.erlang-red.org/f/bff27e059752cb60) |
+| [tcp request](src/nodes/ered_node_tcp_request.erl) | Tcp request node for connecting and communicating with Tcp listners. | [Flow](https://tests.erlang-red.org/f/84a5a362cafe703f) |
+| [template](src/nodes/ered_node_template.erl) | mustache templating is working but parsing into JSON or YAML isn't supported | [Flow](https://tests.erlang-red.org/f/3ed472eab9503b4f) |
+| [trigger](src/nodes/ered_node_trigger.erl) | the default settings should work | [Flow](https://tests.erlang-red.org/f/1566e453a88578a9) |
 | [websocket in](src/nodes/ered_node_websocket_in.erl) | no heartbeat, tls, subprotocol or headers support. no listen-on mode, only connect-to mode. | - |
-| [base64](src/nodes/ered_node_base64.erl) | base64 encoding and decoding | [Test Flow](https://flows.red-erik.org/f/85953c0c80987918) |
-| [MinifyCSS](src/nodes/ered_node_minifycss.erl) | placeholder node that passes CSS through | [Test Flow](https://flows.red-erik.org/f/73c132bb58eb7fe7) |
-| [UglifyJS](src/nodes/ered_node_uglifyjs.erl) | placeholder node that passes JS through | [Test Flow](https://flows.red-erik.org/f/73c132bb58eb7fe7) |
-| [execWithPipe](src/nodes/ered_node_execwithpipe.erl) | the same as exec node but accepts piping data into stdin | [Test Flow](https://flows.red-erik.org/f/7c65dd5f42cec099) |
+| [base64](src/nodes/ered_node_base64.erl) | base64 encoding and decoding | [Test Flow](https://tests.erlang-red.org/f/85953c0c80987918) |
+| [MinifyCSS](src/nodes/ered_node_minifycss.erl) | placeholder node that passes CSS through | [Test Flow](https://tests.erlang-red.org/f/73c132bb58eb7fe7) |
+| [UglifyJS](src/nodes/ered_node_uglifyjs.erl) | placeholder node that passes JS through | [Test Flow](https://tests.erlang-red.org/f/73c132bb58eb7fe7) |
+| [execWithPipe](src/nodes/ered_node_execwithpipe.erl) | the same as exec node but accepts piping data into stdin | [Test Flow](https://tests.erlang-red.org/f/7c65dd5f42cec099) |
 | [cronplus](src/nodes/ered_node_cronplus.erl) | basic support for crontabs, insipred by [cronplus](https://flows.nodered.org/node/node-red-contrib-cron-plus) for Node-RED and based on the [erlcron](https://github.com/erlware/erlcron) | - |
+| [xml](src/nodes/ered_node_xml.erl) | Handle XML decoding and encoding. | [encoding test](https://tests.erlang-red.org/f/b009339847dfc4d8) [decoding test](https://tests.erlang-red.org/f/3b165e7c2e988505) |
 
 
 ### Erlang specific nodes
