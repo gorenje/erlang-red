@@ -63,19 +63,10 @@ start(
     ered_node:start(NodeDef, ered_node_ignore);
 %%
 start(
-    #{
-        <<"include_empty_strings">> := <<>>,
-        <<"include_null_values">> := <<>>,
-        <<"spec">> := <<"rfc">>
-    } = NodeDef,
+    #{<<"spec">> := <<"rfc">>} = NodeDef,
     _WsName
 ) ->
     ered_node:start(NodeDef, ?MODULE);
-%%
-start(#{<<"spec">> := <<"rfc">>} = NodeDef, WsName) ->
-    %% either null values or empty strings option defined, not supported
-    unsupported(NodeDef, {websocket, WsName}, "empty strings | null values"),
-    ered_node:start(NodeDef, ered_node_ignore);
 %%
 start(NodeDef, WsName) ->
     %% format isn't rfc -- not supported
@@ -215,7 +206,7 @@ handle_rfc(
             );
         <<"mult">> ->
             Msg2 = Msg#{
-                ?AddPayload(create_maps(NumericData, ColNames)),
+                ?AddPayload(create_maps(NodeDef, NumericData, ColNames)),
                 ?AddColumns(create_columns_values(ColNames))
             },
             send_msg_to_connected_nodes(NodeDef, Msg2),
@@ -224,8 +215,13 @@ handle_rfc(
 
 %%
 %%
-create_maps(Data, ColNames) ->
-    [maps:from_list(lists:zip(ColNames, Row)) || Row <- Data].
+create_maps(NodeDef, Data, ColNames) ->
+    [
+        maps:from_list(
+            remove_empties(NodeDef, lists:zip(ColNames, Row))
+        )
+     || Row <- Data
+    ].
 %%
 %%
 generate_parts(Cnt, TotalCnt, MsgId) ->
@@ -243,11 +239,25 @@ send_one_msg_per_row(
 ) ->
     Msg2 = Msg#{
         ?AddParts(generate_parts(Idx, Len, MsgId)),
-        ?AddPayload(maps:from_list(lists:zip(ColNames, Row)))
+        ?AddPayload(
+            maps:from_list(remove_empties(NodeDef, lists:zip(ColNames, Row)))
+        )
     },
     send_msg_to_connected_nodes(NodeDef, Msg2),
     post_completed(NodeDef, Msg2),
     send_one_msg_per_row(NodeDef, Msg, MoreRows, ColNames, Idx + 1, Len).
+
+%%
+%% Because the original parser returns <<>> for both null and empty strings,
+%% we can't distinguish between the two. Node-RED sets `null` for missing
+%% values.
+remove_empties(
+    #{<<"include_empty_strings">> := T, <<"include_null_values">> := T2},
+    TupleList
+) when T =:= true; T2 =:= true ->
+    TupleList;
+remove_empties(_, TupleList) ->
+    [{A, B} || {A, B} <- TupleList, B =/= <<>>].
 
 %%
 %%
