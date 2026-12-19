@@ -45007,7 +45007,9 @@ RED.editor.codeEditor = (function() {
                             "ERED_ONLY",
                             "ERED_NOT_EUNIT",
                             "ERED_KEEPRUNNING",
-                            "InitialFlowContext"
+
+                            "InitialFlowContext",
+                            "FlowHubTokenName"
                         ]
 
                         if ( node.type == "group" ) {
@@ -45040,6 +45042,10 @@ RED.editor.codeEditor = (function() {
                             if ( nameField.typedInput('type').endsWith("_TIMEOUT" ) ){
                                 valueField.typedInput('type', 'num');
                             }
+                            if ( nameField.typedInput('type').endsWith("TokenName" ) ){
+                                valueField.typedInput('type', 'str');
+                            }
+
                             if ( nameField.typedInput('type').endsWith("Context" ) ){
                                 valueField.typedInput('type', 'json');
                                 if (!valueField.typedInput('value')) {
