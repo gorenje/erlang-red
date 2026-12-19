@@ -236,7 +236,11 @@ push_out_stdout_stderr(
     [{stdout, StdoutBuffer}] = ets:lookup(Buffer, stdout),
     case StdoutBuffer of
         undefined ->
-            ignore;
+            %% Node-RED, even if there is no stdout, will push out a message
+            %% here. But only in the exec-mode, not spawn-mode.
+            send_msg_on(StdoutWires, Msg#{
+                <<"payload">> => <<"">>
+            });
         _ ->
             send_msg_on(StdoutWires, Msg#{
                 <<"payload">> => ?ToPayload(StdoutBuffer)
