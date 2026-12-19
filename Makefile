@@ -12,6 +12,7 @@ start-docker-shell: build-docker-container
 		-v $(shell pwd):/code \
 		-v $(shell pwd)/../:/localdep \
 		-v $(shell pwd)/data:/data \
+		-v $(shell pwd)/repos:/repos \
 		--hostname erlang-red \
 		--publish 9191:8080 \
 		--publish 1883:1883 \
