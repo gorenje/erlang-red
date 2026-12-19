@@ -12,6 +12,7 @@ end#{
 -define(SetWsName, '_ws' => WsName).
 -define(WsNameIsSet, '_ws' := _WsName).
 -define(GetFlowId, <<"z">> := FlowId).
+-define(GetNodeId, <<"id">> := NodeId).
 
 %%
 %% Check for supervision
