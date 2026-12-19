@@ -236,6 +236,7 @@ foreach_testflow_test_() ->
     pg:start_link(),
     ered_context_flow:start_link(),
     ered_context_global:start_link(),
+    ered_context_node:start_link(),
     ered_capture_io_exchange:start_link(),
     ered_config_store:start_link(),
     ered_credentials_store:start_link(),

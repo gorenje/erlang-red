@@ -157,6 +157,13 @@ init([]) ->
                     restart => permanent,
                     type => worker,
                     module => [ered_context_flow]
+                },
+                #{
+                    id => ered_ch19_ered_context_node,
+                    start => {ered_context_node, start_link, []},
+                    restart => permanent,
+                    type => worker,
+                    module => [ered_context_node]
                 }
             ]
         }}.
