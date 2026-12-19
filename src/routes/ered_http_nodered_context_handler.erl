@@ -63,9 +63,19 @@ handle_get_response(Req, State) ->
                         list_to_binary(encode_json(R))
                 end;
             [NodeId, undefined, undefined] when NodeId =/= undefined ->
-                <<"{}">>;
-            [NodeId, undefined, _Paraname] when NodeId =/= undefined ->
-                <<"{}">>;
+                contents_to_json(ered_context_node:contents(WsName, NodeId));
+            [NodeId, undefined, Paraname] when
+                  NodeId =/= undefined, Paraname =/= undefined ->
+                case ered_context_node:retrieve(WsName, NodeId, Paraname) of
+                    not_found ->
+                        ?Undefined;
+                    {ok, Value} ->
+                        R = #{
+                            <<"msg">> => Value,
+                            <<"format">> => format_for_value(Value)
+                        },
+                        list_to_binary(encode_json(R))
+                end;
             [undefined, FlowId, undefined] when FlowId =/= undefined ->
                 contents_to_json(ered_context_flow:contents(WsName, FlowId));
             [undefined, FlowId, Paraname] when FlowId =/= undefined ->
@@ -105,8 +115,14 @@ delete_resource(Req, State) ->
                 end;
             [NodeId, undefined, undefined] when NodeId =/= undefined ->
                 false;
-            [NodeId, undefined, _Paraname] when NodeId =/= undefined ->
-                false;
+            [NodeId, undefined, Paraname] when
+                  NodeId =/= undefined, Paraname =/= undefined ->
+                case ered_context_node:delete(WsName, NodeId, Paraname) of
+                    not_found ->
+                        false;
+                    _ ->
+                        true
+                end;
             [undefined, FlowId, Paraname] when
                 FlowId =/= undefined, Paraname =/= undefined
             ->
