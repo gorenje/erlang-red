@@ -117,7 +117,7 @@
 ]).
 
 -define(WrapInFunction(Code),
-    io_lib:format("fun(NodeDef,Msg) -> ~n ~s ~n end.", [Code])
+    io_lib:format("fun(NodeDef,Msg,Context) -> ~n ~s ~n end.", [Code])
 ).
 
 -define(ExecuteCodeInSync,

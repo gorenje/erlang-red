@@ -106,6 +106,11 @@ handle_call(Msg, _From, {Module, NodeDef}) ->
 %%
 %% Inter-node communication, messages that pass from one node to other nodes.
 
+%% --------------------- WARNING
+%% Cast means there is no order guaranteed, this is async. Especially
+%% interesting when using context. Make no assumptions
+%% --------------------- WARNING
+
 %% completed msg are posted by the post_completed call which called here
 %% also! Endless loops are prevented by complete nodes (which receive these
 %% messages) marking messages with their ids.
@@ -284,6 +289,10 @@ handle_info({join_send_message_buffer, _WsName} = Evt, {Module, NodeDef}) ->
     {noreply, {Module, NodeDef2}};
 handle_info({stop, WsName}, {Module, NodeDef}) ->
     Module:handle_event({stop, WsName}, NodeDef),
+    case NodeDef of
+        #{?GetNodeId} -> ered_context_node:destroy(WsName, NodeId);
+        _ -> ignored
+    end,
     {stop, normal, {Module, NodeDef}};
 handle_info(Event, {Module, NodeDef}) ->
     io:format(

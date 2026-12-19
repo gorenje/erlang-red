@@ -1,5 +1,6 @@
 -module(ered_function_code_manager).
 
+-include("ered_nodes.hrl").
 -behaviour(gen_server).
 
 -export([
@@ -172,7 +173,7 @@ terminate(_, _State) ->
 %%
 perform_func_code(
     #{<<"wires">> := Wires, <<"id">> := NodeId} = NodeDef,
-    #{'_ws' := WsName} = Msg,
+    #{?GetWsName} = Msg,
     From
 ) ->
     case maps:find(<<"func">>, NodeDef) of
@@ -195,7 +196,7 @@ perform_func_code(
             %% TODO So leave it as is until a better solution is found.
             NewMsg = execute_sync(
                 io_lib:format(
-                    "fun(NodeDef,Msg) -> ~n ~s ~n end.", [Code]
+                    "fun(NodeDef,Msg,Context) -> ~n ~s ~n end.", [Code]
                 ),
                 NodeDef,
                 Msg
@@ -219,12 +220,17 @@ perform_func_code(
 
 %%
 %%
-execute_sync(ErlangCode, NodeDef, Msg) ->
+execute_sync(
+  ErlangCode,
+  #{?GetNodeId, ?GetFlowId} = NodeDef,
+  #{?GetWsName} = Msg
+) ->
     % this execute is performed by start and finalize code and returns
     % a NodeDef map.
     case evaluate_erlang(ErlangCode) of
         {ok, Func} ->
-            Func(NodeDef, Msg);
+            Context = generate_context_function(WsName, FlowId, NodeId),
+            Func(NodeDef, Msg, Context);
         Error ->
             ?POST_OFF_PARSE_ERROR,
             NodeDef
@@ -303,3 +309,33 @@ send_message_on_ports([Wires | MoreWires], [Msg | MoreMsgs]) when is_map(Msg) ->
     send_message_on_ports(MoreWires, MoreMsgs);
 send_message_on_ports(_, _) ->
     unacceptable_response.
+
+
+%%
+%%
+generate_context_function(WsName, FlowId, NodeId) ->
+    fun
+        (node, {get, Name}) ->
+            ered_context_node:retrieve(WsName, NodeId, Name);
+        (node, {set, Name, Value}) ->
+            ered_context_node:store(WsName, NodeId, Name, Value);
+        (node, {delete, Name}) ->
+            ered_context_node:delete(WsName, NodeId, Name);
+
+        (flow, {get, Name}) ->
+            ered_context_flow:retrieve(WsName, FlowId, Name);
+        (flow, {set, Name, Value}) ->
+            ered_context_flow:store(WsName, FlowId, Name, Value);
+        (flow, {delete, Name}) ->
+            ered_context_flow:delete(WsName, FlowId, Name);
+
+        (global, {get, Name}) ->
+            ered_context_global:retrieve(WsName, Name);
+        (global, {set, Name, Value}) ->
+            ered_context_global:store(WsName, Name, Value);
+        (global, {delete, Name}) ->
+            ered_context_global:delete(WsName, Name);
+
+        (_,_) ->
+            not_found
+    end.
