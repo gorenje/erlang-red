@@ -163,7 +163,15 @@ handle_cast({ws_event = MsgType, Details}, {Module, NodeDef}) ->
         MsgType, Details, Module, Results, dont_post_completed
     );
 %% incoming message for node, pass this off to the message tracer service
+handle_cast({incoming = MsgType, #{?_GetWsName} = Msg}, {Module, NodeDef}) ->
+    ered_msgtracer_manager:node_received_msg(NodeDef, self(), Msg),
+    Results = Module:handle_msg({MsgType, Msg}, bump_counter(MsgType, NodeDef)),
+    handle_msg_responder(MsgType, Msg, Module, Results, post_completed);
 handle_cast({incoming = MsgType, Msg}, {Module, NodeDef}) ->
+    io:format(
+      "!!! WARNING !!!: Incoming Msg sent without WebSocket: ~p for ~p~n",
+      [Msg, NodeDef]
+     ),
     ered_msgtracer_manager:node_received_msg(NodeDef, self(), Msg),
     Results = Module:handle_msg({MsgType, Msg}, bump_counter(MsgType, NodeDef)),
     handle_msg_responder(MsgType, Msg, Module, Results, post_completed);
