@@ -192,6 +192,16 @@ timestamp(iso) ->
 timestamp() ->
     erlang:system_time(millisecond).
 
+keys_to_binarys(Lst) ->
+    lists:reverse(keys_to_binarys(Lst,[])).
+
+keys_to_binarys([], Acc)->
+    Acc;
+keys_to_binarys([{K,V} | Rest], Acc) when is_list(K) ->
+    keys_to_binarys(Rest, [{list_to_binary(K), V} | Acc]);
+keys_to_binarys([Hdr | Rest], Acc) ->
+    keys_to_binarys(Rest, [Hdr | Acc]).
+
 %%
 %%
 -spec decode_json(Data :: list() | binary()) -> json:decode_value().
@@ -220,7 +230,7 @@ encoder([{file, FileName}, {line, Num}], Encode) when is_list(FileName) ->
     },
     json:encode_value(V, Encode);
 encoder([{_, _} | _] = Value, Encode) ->
-    json:encode_key_value_list(Value, Encode);
+    json:encode_key_value_list(keys_to_binarys(Value), Encode);
 encoder(Value, Encode) when is_list(Value) ->
     case is_improper_list(Value) of
         true ->
