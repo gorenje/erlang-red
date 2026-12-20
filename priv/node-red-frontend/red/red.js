@@ -11838,9 +11838,9 @@ RED.utils = (function() {
     function addTargetToExternalLinks(el) {
         $(el).find("a").each(function(el) {
             const href = $(this).attr('href');
-            //if (/^https?:/.test(href)) {
+            if (/^https?:/.test(href)) {
                 $(this).attr('target','_blank');
-            //}
+            }
         });
         return el;
     }

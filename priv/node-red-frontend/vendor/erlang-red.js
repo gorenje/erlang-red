@@ -324,11 +324,107 @@ window.ErlangRED = (function(){
         setTimeout(waitForMonaco, 300)
     }
 
+
+    function setupDocumentationalLinks() {
+        window.handleSearch = (term) => {
+            RED.search.show(term)
+            $('.red-ui-flow-annotation-popover').hide()
+        };
+        window.handleShowThing = (ndeId) => {
+            RED.view.reveal(ndeId, true);
+            $('.red-ui-flow-annotation-popover').hide();
+            return false;
+        };
+
+        window.handleEditNode = (ndeId) => {
+            RED.view.reveal(ndeId, true)
+            setTimeout(() => { RED.editor.edit(RED.nodes.node(ndeId)) }, 100)
+            $('.red-ui-flow-annotation-popover').hide()
+        }
+        window.handleEditGroup = (ndeId) => {
+            RED.view.reveal(ndeId, true)
+            setTimeout(() => { RED.editor.edit(RED.nodes.group(ndeId)) }, 100)
+            $('.red-ui-flow-annotation-popover').hide()
+        }
+        window.handleEditFlow = (ndeId) => {
+            RED.view.reveal(ndeId, true)
+            setTimeout(() => { RED.workspaces.edit(ndeId) }, 100)
+            $('.red-ui-flow-annotation-popover').hide()
+        }
+
+        window.captainHook = (e, h, c) => {
+            if (typeof e === "object" && Object.getPrototypeOf(e) === HTMLAnchorElement.prototype) {
+                let mth = undefined
+                console.log(e)
+                // search term becomes 'a' content and only this flow is searched
+                mth = e.href.match(/#\/?searchthisflow\/?$/)
+                if (mth) {
+                    let term = $(e).text()
+                    e.href = `javascript:window.handleSearch('${term} flow:current')`
+                }
+                mth = e.href.match(/#\/?searchhere\/?$/)
+                if (mth) {
+                    let term = $(e).text()
+                    e.href = `javascript:window.handleSearch('${term} flow:current')`
+                }
+
+                // search term becomes 'a' content
+                mth = e.href.match(/#\/?search\/?$/)
+                if (mth) {
+                    let term = $(e).text()
+                    e.href = `javascript:window.handleSearch('${term}')`
+                }
+
+                // search this flow
+                mth = e.href.match(/#\/?searchthisflow\/(.+)/)
+                if (mth) {
+                    e.href = `javascript:window.handleSearch('${mth[1]} flow:current')`
+                }
+                // search this flow
+                mth = e.href.match(/#\/?searchhere\/(.+)/)
+                if (mth) {
+                    e.href = `javascript:window.handleSearch('${mth[1]} flow:current')`
+                }
+
+                // search with term
+                mth = e.href.match(/#\/?search\/(.+)/)
+                if (mth) {
+                    e.href = `javascript:window.handleSearch('${mth[1]}')`
+                }
+
+                // direct node/flow/group reference with edit - open edit panel
+                mth = e.href.match(/#\/?node\/(.+)\/edit/)
+                if (mth) {
+                    e.href = `javascript:window.handleEditNode('${mth[1]}')`
+                }
+
+                mth = e.href.match(/#\/?group\/(.+)\/edit/)
+                if (mth) {
+                    e.href = `javascript:window.handleEditGroup('${mth[1]}')`
+                }
+
+                mth = e.href.match(/#\/?flow\/(.+)\/edit/)
+                if (mth) {
+                    e.href = `javascript:window.handleEditFlow('${mth[1]}')`
+                }
+
+                // direct node/group/flow reference
+                mth = e.href.match(/#\/?(node|group|flow)\/(.+)/)
+                if (mth) {
+                    e.href = `javascript:window.handleShowThing('${mth[2]}')`
+                }
+
+            }
+        };
+        DOMPurify.addHook("afterSanitizeAttributes", window.captainHook);
+    }
+
     return {
         init: () => {
             defineCustomDropHandler()
             capturePreFlightAjaxCalls()
             addErlangToMonaco()
+            setupDocumentationalLinks()
         }
     };
 })();
