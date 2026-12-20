@@ -110,13 +110,6 @@ handle_msg(
     %% payload is a list of stuff --> encode the data
     handle_encode(ColumnSeparator, LineSeparator, Payload, NodeDef, Msg);
 %%
-handle_msg(
-    {incoming, Msg},
-    NodeDef
-) ->
-    %% no payload defined on the message, ignore and pretend all is good.
-    {handled, NodeDef, Msg};
-%%
 handle_msg(_, NodeDef) ->
     {unhandled, NodeDef}.
 
