@@ -183,24 +183,26 @@ perform_func_code(
             %% capture i/o requests for process if required.
             ered_capture_io_exchange:pid_for(NodeId, self(), WsName),
 
-            %% TODO allow for context to be stored in the NodeDef hash
-            %% TODO this would allow function nodes to store data between
-            %% TODO messages, node context store.
-            %% TODO However this does not work in the current implementation
-            %% TODO because this execution is done asynchronisely - the NodeDef
-            %% TODO is sent back with the func_completed_with message however
-            %% TODO in the meantime another message has triggered another
-            %% TODO execution. So the context is mixed and inconsistent.
-            %% TODO it would require modifying the function node to wait for
-            %% TODO completion of the function. This is would be a slowdown.
-            %% TODO So leave it as is until a better solution is found.
-            NewMsg = execute_sync(
+            ReturnedValue = execute_sync(
                 io_lib:format(
                     "fun(NodeDef,Msg,Context) -> ~n ~s ~n end.", [Code]
                 ),
                 NodeDef,
                 Msg
             ),
+
+            %% ensure that the returned value is a map with a websocket name
+            %% else warning the user.
+            NewMsg =
+                case ReturnedValue of
+                    #{'_ws' := WsName} ->
+                        ReturnedValue;
+                    #{} ->
+                        ReturnedValue#{?SetWsName};
+                    _ ->
+                        %% this can be a list of maps() for multiple out ports
+                        set_wsname_on_maps(ReturnedValue, WsName)
+                end,
 
             case send_message_on_ports(Wires, NewMsg) of
                 unacceptable_response ->
@@ -221,9 +223,9 @@ perform_func_code(
 %%
 %%
 execute_sync(
-  ErlangCode,
-  #{?GetNodeId, ?GetFlowId} = NodeDef,
-  #{?GetWsName} = Msg
+    ErlangCode,
+    #{?GetNodeId, ?GetFlowId} = NodeDef,
+    #{?GetWsName} = Msg
 ) ->
     % this execute is performed by start and finalize code and returns
     % a NodeDef map.
@@ -310,7 +312,6 @@ send_message_on_ports([Wires | MoreWires], [Msg | MoreMsgs]) when is_map(Msg) ->
 send_message_on_ports(_, _) ->
     unacceptable_response.
 
-
 %%
 %%
 generate_context_function(WsName, FlowId, NodeId) ->
@@ -321,21 +322,32 @@ generate_context_function(WsName, FlowId, NodeId) ->
             ered_context_node:store(WsName, NodeId, Name, Value);
         (node, {delete, Name}) ->
             ered_context_node:delete(WsName, NodeId, Name);
-
         (flow, {get, Name}) ->
             ered_context_flow:retrieve(WsName, FlowId, Name);
         (flow, {set, Name, Value}) ->
             ered_context_flow:store(WsName, FlowId, Name, Value);
         (flow, {delete, Name}) ->
             ered_context_flow:delete(WsName, FlowId, Name);
-
         (global, {get, Name}) ->
             ered_context_global:retrieve(WsName, Name);
         (global, {set, Name, Value}) ->
             ered_context_global:store(WsName, Name, Value);
         (global, {delete, Name}) ->
             ered_context_global:delete(WsName, Name);
-
-        (_,_) ->
+        (_, _) ->
             not_found
     end.
+
+%%
+%%
+set_wsname_on_maps(R, WsName) when is_list(R) ->
+    lists:reverse(set_wsname_on_maps(R, WsName, []));
+set_wsname_on_maps(R, _WsName) ->
+    R.
+
+set_wsname_on_maps([],_, Acc) ->
+    Acc;
+set_wsname_on_maps([#{} = M | R], WsName, Acc) ->
+    set_wsname_on_maps(R, WsName, [M#{'_ws' => WsName} | Acc]);
+set_wsname_on_maps([Hdr | R], WsName, Acc) ->
+    set_wsname_on_maps(R, WsName, [Hdr | Acc]).
