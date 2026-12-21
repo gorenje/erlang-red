@@ -312,6 +312,70 @@ window.ErlangRED = (function(){
                     };
                 }
             });
+
+            // Documentation found at
+            //      https://microsoft.github.io/monaco-editor/typedoc/interfaces/editor_editor_api.languages.LanguageConfiguration.html
+            monaco.languages.setLanguageConfiguration("erlang", {
+                docComment: { open: "\"\"\"", close: "\"\"\"" },
+                brackets: [ ["{","}"], ["(",")"], ["<<", ">>"] ],
+                colorizedBracketPairs: [ ["{","}"], ["(",")"] ],
+                comments: {
+                    blockComment: null,
+                    lineComment: {
+                        comment: "%%",
+                        noIndent: false
+                    }
+                },
+                "autoClosingPairs": [
+                    { open: "\"\"\"", close: "\n\"\"\"" },
+                    { open: "<<", close: ">>" },
+                  {
+                    "open": "{",
+                    "close": "}"
+                  },
+                  {
+                    "open": "[",
+                    "close": "]"
+                  },
+                  {
+                    "open": "(",
+                    "close": ")"
+                  },
+                  {
+                    "open": "\"",
+                    "close": "\""
+                  },
+                  {
+                    "open": "'",
+                    "close": "'"
+                  }
+                ],
+                // symbols that can be used to surround a selection
+                "surroundingPairs": [
+                    /* { open: "\"\"\"", close: "\"\"\"" },
+                     * { open: "<<", close: ">>" }, */
+                  {
+                    "open": "{",
+                    "close": "}"
+                  },
+                  {
+                    "open": "[",
+                    "close": "]"
+                  },
+                  {
+                    "open": "(",
+                    "close": ")"
+                  },
+                  {
+                    "open": "\"",
+                    "close": "\""
+                  },
+                  {
+                    "open": "'",
+                    "close": "'"
+                  }
+                ]
+            });
         }
 
         let waitForMonaco = () => {
@@ -355,7 +419,6 @@ window.ErlangRED = (function(){
         window.captainHook = (e, h, c) => {
             if (typeof e === "object" && Object.getPrototypeOf(e) === HTMLAnchorElement.prototype) {
                 let mth = undefined
-                console.log(e)
                 // search term becomes 'a' content and only this flow is searched
                 mth = e.href.match(/#\/?searchthisflow\/?$/)
                 if (mth) {
