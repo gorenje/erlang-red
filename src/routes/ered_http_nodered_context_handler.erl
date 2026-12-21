@@ -65,7 +65,8 @@ handle_get_response(Req, State) ->
             [NodeId, undefined, undefined] when NodeId =/= undefined ->
                 contents_to_json(ered_context_node:contents(WsName, NodeId));
             [NodeId, undefined, Paraname] when
-                  NodeId =/= undefined, Paraname =/= undefined ->
+                NodeId =/= undefined, Paraname =/= undefined
+            ->
                 case ered_context_node:retrieve(WsName, NodeId, Paraname) of
                     not_found ->
                         ?Undefined;
@@ -116,7 +117,8 @@ delete_resource(Req, State) ->
             [NodeId, undefined, undefined] when NodeId =/= undefined ->
                 false;
             [NodeId, undefined, Paraname] when
-                  NodeId =/= undefined, Paraname =/= undefined ->
+                NodeId =/= undefined, Paraname =/= undefined
+            ->
                 case ered_context_node:delete(WsName, NodeId, Paraname) of
                     not_found ->
                         false;

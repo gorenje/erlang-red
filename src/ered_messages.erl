@@ -193,11 +193,11 @@ timestamp() ->
     erlang:system_time(millisecond).
 
 keys_to_binarys(Lst) ->
-    lists:reverse(keys_to_binarys(Lst,[])).
+    lists:reverse(keys_to_binarys(Lst, [])).
 
-keys_to_binarys([], Acc)->
+keys_to_binarys([], Acc) ->
     Acc;
-keys_to_binarys([{K,V} | Rest], Acc) when is_list(K) ->
+keys_to_binarys([{K, V} | Rest], Acc) when is_list(K) ->
     keys_to_binarys(Rest, [{list_to_binary(K), V} | Acc]);
 keys_to_binarys([Hdr | Rest], Acc) ->
     keys_to_binarys(Rest, [Hdr | Acc]).

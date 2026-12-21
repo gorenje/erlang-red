@@ -169,9 +169,9 @@ handle_cast({incoming = MsgType, #{?_GetWsName} = Msg}, {Module, NodeDef}) ->
     handle_msg_responder(MsgType, Msg, Module, Results, post_completed);
 handle_cast({incoming = MsgType, Msg}, {Module, NodeDef}) ->
     io:format(
-      "!!! WARNING !!!: Incoming Msg sent without WebSocket: ~p for ~p~n",
-      [Msg, NodeDef]
-     ),
+        "!!! WARNING !!!: Incoming Msg sent without WebSocket: ~p for ~p~n",
+        [Msg, NodeDef]
+    ),
     ered_msgtracer_manager:node_received_msg(NodeDef, self(), Msg),
     Results = Module:handle_msg({MsgType, Msg}, bump_counter(MsgType, NodeDef)),
     handle_msg_responder(MsgType, Msg, Module, Results, post_completed);
