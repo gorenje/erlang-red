@@ -688,9 +688,10 @@ post_failures([{unsupported, Rule} | Lst], NodeDef, #{?GetWsName} = Msg) ->
     assert_failure(NodeDef, WsName, ErrMsg),
     post_failures(Lst, NodeDef, Msg);
 post_failures([{failure, _Rule, ErrMsg} | Lst], NodeDef, #{?GetWsName} = Msg) ->
-    %% this_should_not_happen(
-    %%     NodeDef,
-    %%     io_lib:format("~p ~p\n", [ErrMsg, Msg])
-    %% ),
+    %% this ensures that test cases are marked as having failed.
+    this_should_not_happen(
+        NodeDef,
+        io_lib:format("~p ~p\n", [ErrMsg, Msg])
+    ),
     debug(WsName, debug_data(NodeDef, ErrMsg), error),
     post_failures(Lst, NodeDef, Msg).
