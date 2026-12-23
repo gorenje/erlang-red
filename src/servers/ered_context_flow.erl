@@ -50,10 +50,31 @@ store(WsName, FlowId, Var, Value) when is_atom(WsName) ->
 -spec retrieve(
     WsName :: atom(),
     FlowId :: binary(),
-    Name :: binary()
+    Name :: binary() | string() | atom()
 ) -> {ok, Value :: any()} | not_found.
+retrieve(WsName, FlowId, Name) when is_atom(WsName), is_atom(Name) ->
+    gen_server:call(?MODULE, {retrieve, WsName, FlowId, Name});
 retrieve(WsName, FlowId, Name) when is_atom(WsName) ->
-    gen_server:call(?MODULE, {retrieve, WsName, FlowId, Name}).
+    case erl_attributeparser:attributes_to_array(Name) of
+        {ok, Ary} when Ary =:= []; length(Ary) == 1 ->
+            gen_server:call(?MODULE, {retrieve, WsName, FlowId, Name});
+        {ok, [FirstProp | RestProp]} ->
+            case
+                gen_server:call(?MODULE, {retrieve, WsName, FlowId, FirstProp})
+            of
+                not_found ->
+                    not_found;
+                {ok, Value} when is_map(Value) ->
+                    case ered_nested_maps:find({keylist, RestProp}, Value) of
+                        {ok, PathValue, _Path} ->
+                            {ok, PathValue};
+                        _ ->
+                            not_found
+                    end;
+                {ok, Value} ->
+                    Value
+            end
+    end.
 
 %%
 -spec delete(

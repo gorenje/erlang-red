@@ -50,7 +50,10 @@ delete(Path, Msg) ->
 %%
 %%
 -spec find(
-    Path :: binary() | string(),
+    Path ::
+        binary()
+        | string()
+        | {keylist, [binary() | string() | {idx, Index :: integer()}]},
     Msg :: map()
 ) ->
     {ok, Value :: any(), Path :: binary() | string()}
@@ -60,6 +63,13 @@ find(<<>> = P, _Msg) ->
     {undefined, P};
 find("" = P, _Msg) ->
     {undefined, P};
+find({keylist, KeyNames} = Path, Msg) ->
+    case deep_find_with_arrays(KeyNames, {ok, Msg}) of
+        {ok, V} ->
+            {ok, V, Path};
+        error ->
+            {undefined, Path}
+    end;
 find(Path, Msg) ->
     case erl_attributeparser:attributes_to_array(Path) of
         {ok, KeyNames} ->
