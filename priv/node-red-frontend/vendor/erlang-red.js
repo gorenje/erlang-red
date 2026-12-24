@@ -268,6 +268,9 @@ window.ErlangRED = (function(){
             // this code is taken from
             //  ==> https://github.com/brijeshb42/monaco-ace-tokenizer/blob/06c32f4f1aa0938a965813937aed83c91453860f/src/languages.js#L5-L53
             // and updated for monaco 0.55.1
+            //
+            // the $rules are defined in
+            //    https://github.com/brijeshb42/monaco-ace-tokenizer/blob/06c32f4f1aa0938a965813937aed83c91453860f/src/ace/definitions/erlang.js
             let tokenizer = new MonacoAceTokenizer.Tokenizer(
                 (new MonacoAceTokenizer.erlangDefinition.default)["$rules"]
             )
@@ -322,10 +325,13 @@ window.ErlangRED = (function(){
                 comments: {
                     blockComment: null,
                     lineComment: {
-                        comment: "%%",
+                        comment: "%",
                         noIndent: false
                     }
                 },
+	            indentationRules: {
+	            },
+
                 "autoClosingPairs": [
                     { open: "\"\"\"", close: "\n\"\"\"" },
                     { open: "<<", close: ">>" },
@@ -343,11 +349,14 @@ window.ErlangRED = (function(){
                   },
                   {
                     "open": "\"",
-                    "close": "\""
+                    "close": "\"",
+                    "notIn": ['string', 'comment']
+
                   },
                   {
                     "open": "'",
-                    "close": "'"
+                    "close": "'",
+                    "notIn": ['string', 'comment']
                   }
                 ],
                 // symbols that can be used to surround a selection
