@@ -345,7 +345,7 @@ set_wsname_on_maps(R, WsName) when is_list(R) ->
 set_wsname_on_maps(R, _WsName) ->
     R.
 
-set_wsname_on_maps([],_, Acc) ->
+set_wsname_on_maps([], _, Acc) ->
     Acc;
 set_wsname_on_maps([#{} = M | R], WsName, Acc) ->
     set_wsname_on_maps(R, WsName, [M#{'_ws' => WsName} | Acc]);
