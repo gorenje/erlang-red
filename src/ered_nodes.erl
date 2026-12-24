@@ -265,15 +265,21 @@ send_msg_on_by_pids([Pid | Wires], Msg) ->
     gen_server:cast(Pid, {incoming, Msg}),
     send_msg_on_by_pids(Wires, Msg).
 
-%% A list of all nodes that support outgoing messages, this was originally
-%% only the inject node but then I realised that for testing purposes there
-%% are in fact more.
-trigger_outgoing_messages(<<"inject">>, IdStr, WsName) ->
+%% A list of all nodes that support outgoing messages. This is
+%% **exclusively** used for testing, button presses are handled differently.
+trigger_outgoing_messages(
+    <<"inject">>, #{<<"once">> := Once}, _WsName
+) when Once =:= <<"true">>; Once =:= true ->
+    %% any inject node that is programmed with a trigger once after setting
+    %% isn't triggered here. that's because it will trigger automagically
+    %% on its own.
+    ignore;
+trigger_outgoing_messages(<<"inject">>, #{<<"id">> := IdStr}, WsName) ->
     case nodeid_to_pid(WsName, IdStr) of
         {ok, Pid} ->
             gen_server:cast(Pid, create_outgoing_msg(WsName));
         {error, _} ->
-            ignore
+            no_process
     end;
 trigger_outgoing_messages(_, _, _) ->
     ok.

@@ -285,11 +285,7 @@ run_the_test(FlowId, WsName, FlowDefinition, DefaultTimeout) ->
             Pids = create_pids_for_nodes(FlowDef, WsName),
 
             [
-                trigger_outgoing_messages(
-                    maps:get(<<"type">>, ND),
-                    maps:get(<<"id">>, ND),
-                    WsName
-                )
+                trigger_outgoing_messages(maps:get(<<"type">>, ND), ND, WsName)
              || ND <- FlowDef
             ],
 
