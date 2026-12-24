@@ -36,6 +36,7 @@
 -import(ered_nodered_comm, [
     assert_failure/3,
     debug/3,
+    send_to_debug_sidebar/2,
     node_status/5
 ]).
 -import(ered_nodes, [
@@ -694,4 +695,5 @@ post_failures([{failure, _Rule, ErrMsg} | Lst], NodeDef, #{?GetWsName} = Msg) ->
         io_lib:format("~p ~p\n", [ErrMsg, Msg])
     ),
     debug(WsName, debug_data(NodeDef, ErrMsg), error),
+    send_to_debug_sidebar(NodeDef, Msg),
     post_failures(Lst, NodeDef, Msg).
