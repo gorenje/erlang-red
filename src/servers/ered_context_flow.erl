@@ -73,7 +73,9 @@ retrieve(WsName, FlowId, Name) when is_atom(WsName) ->
                     end;
                 {ok, Value} ->
                     Value
-            end
+            end;
+        _ ->
+            not_found
     end.
 
 %%
