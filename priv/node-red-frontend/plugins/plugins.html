@@ -2003,16 +2003,27 @@ var initSidebarComparePullPush = () => {
     
     (function (tabs){
     // set the token for the comparison from the flow definition if it defines a token name.
+    let getVisibleTokenDropDown = () => {
+        let lst = [
+            "flowhub-sidebar-comparison-tab-panel-tokenlist",
+            "flowhub-sidebar-push-tab-panel-tokenlist",
+            "flowhub-sidebar-pull-tab-panel-tokenlist"
+        ];
+
+        for(var idx = 0 ; idx < lst.length ; idx++) {
+            let tdd = lst[idx]
+            if ($(`#${tdd}`).is(":visible")) { return $(`#${tdd}`); }
+        }
+    }
+
     let setTokenFromFlowIfSet = () => {
         // does the flow define token name?
         let tokenNameFromFlow = (RED.nodes.workspace(RED.workspaces.active())?.env || []).filter(d => d.name == "FlowHubTokenName")[0]?.value
+        let tokenddwn = getVisibleTokenDropDown();
 
-        if (tokenNameFromFlow && $('#flowhub-sidebar-comparison-tab-panel-tokenlist option')
-            .filter(function () {
+        tokenNameFromFlow && tokenddwn.find('option').filter(function () {
                 return $(this).attr("val") === tokenNameFromFlow;
-            }).length > 0) {
-            $('#flowhub-sidebar-comparison-tab-panel-tokenlist').val(tokenNameFromFlow).trigger('change')
-        }
+            }).length > 0 && tokenddwn.val(tokenNameFromFlow).trigger('change');        
     }
 
     // update the list of available flows from the git store
@@ -2425,7 +2436,8 @@ var initSidebarComparePullPush = () => {
     $('#node-input-flowhubpull-sb-refresh-list-but').on('click', function (e) {
         e.preventDefault();
         $('#func-sidebar-flowhub-pull-spinner').show()
-
+        $('#node-input-flowhubpull-sb-target-filter').val('').trigger('keyup', { keyCode: 13 })
+        
         setTimeout(() => {
             ensureYourConfigNodeExists();
 
