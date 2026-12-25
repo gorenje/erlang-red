@@ -295,6 +295,16 @@ handle_info(
 handle_info({join_send_message_buffer, _WsName} = Evt, {Module, NodeDef}) ->
     NodeDef2 = Module:handle_event(Evt, NodeDef),
     {noreply, {Module, NodeDef2}};
+handle_info({stop_for_deploy, WsName}, {Module, NodeDef}) ->
+    %% This is a stop because we're doing a deploy, this is a different stop
+    %% than stop because of a test - basically the assert nodes should not
+    %% generate a bunch of output to the debug panel (which they do!).
+    Module:handle_event({stop, WsName}, NodeDef#{'__stop_for_deploy' => true}),
+    case NodeDef of
+        #{?GetNodeId} -> ered_context_node:destroy(WsName, NodeId);
+        _ -> ignored
+    end,
+    {stop, normal, {Module, NodeDef}};
 handle_info({stop, WsName}, {Module, NodeDef}) ->
     Module:handle_event({stop, WsName}, NodeDef),
     case NodeDef of

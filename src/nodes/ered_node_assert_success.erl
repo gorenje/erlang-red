@@ -49,6 +49,11 @@ start(NodeDef, _WsName) ->
 %% Test has completed, msg count expected was zero
 %%
 handle_event(
+    {stop, _WsName},
+    #{'__stop_for_deploy' := true} = NodeDef
+) ->
+    maps:remove('__stop_for_deploy', NodeDef);
+handle_event(
     {stop, WsName},
     #{
         <<"count">> := ExpMsgCount,

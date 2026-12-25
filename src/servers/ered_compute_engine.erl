@@ -112,7 +112,7 @@ handle_call({deploy, JsonStr, WsName}, _From, State) ->
     ProcessKill = fun(Pid) ->
         (is_process_alive(Pid) =/= false) andalso
             (Pid =/= false) andalso
-            (Pid ! {stop, WsName})
+            (Pid ! {stop_for_deploy, WsName})
     end,
 
     [[ProcessKill(M) || M <- pg:get_members(GrpName)] || GrpName <- Nodes],

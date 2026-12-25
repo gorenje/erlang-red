@@ -27,6 +27,11 @@ start(NodeDef, _WsName) ->
 
 %%
 %%
+handle_event(
+    {stop, _WsName},
+    #{'__stop_for_deploy' := true} = NodeDef
+) ->
+    maps:remove('__stop_for_deploy', NodeDef);
 handle_event({stop, WsName}, NodeDef) ->
     case maps:find('_mc_incoming', NodeDef) of
         {ok, 0} ->

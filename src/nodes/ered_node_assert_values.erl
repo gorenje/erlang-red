@@ -66,6 +66,13 @@ start(NodeDef, _WsName) ->
 %%
 %%
 handle_event(
+    {stop, _WsName},
+    #{'__stop_for_deploy' := true} = NodeDef
+) ->
+    begin
+        maps:remove('__stop_for_deploy', NodeDef)
+    end#{'_success_count' => 0, '_failures' => []};
+handle_event(
     {stop, WsName},
     #{<<"id">> := IdStr, <<"type">> := TypeStr} = NodeDef
 ) ->
