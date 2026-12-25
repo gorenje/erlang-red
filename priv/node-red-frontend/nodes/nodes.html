@@ -13013,7 +13013,7 @@ msg.cookies = {
   (function(){
   RED.nodes.registerType('erlprocess',{
     color: '#FFCC66',
-    icon: "font-awesome/fa-genderless",
+    icon: "erlprocess.svg",
     category: 'processes',
     paletteLabel: 'Process',
     defaults: {
@@ -13095,7 +13095,7 @@ Represent an existing Erlang process by name, number or rank.
 
 : payload (any) : The messager payload to send the process.
 : *msgtype* (string) : (optional) either `info`, `cast` or `call`. Defaults to `info`.
-: *pid* (pid | string) : (optiona) override the defined process and use this pid instead.
+: *pid* (pid | string) : (optional) override the defined process and use this pid instead.
 
 ### Outputs
 
@@ -13112,18 +13112,9 @@ An Erlang-Red representation of an existing Erlang process.
 <!-- --- [red-module:@gregoriusrippenstein/erlang-red-process-nodes/erlcaptureio] --- -->
 <script type="text/javascript">
   (function(){
-  
-
-  function frontendSupportFunction() {
-  }
-
-  var functTwo = (arg) => {
-
-  };
-  
   RED.nodes.registerType('erlcaptureio',{
     color: '#FFAAAA',
-    icon: "font-awesome/fa-medkit",
+    icon: "erlcaptureio.svg",
     category: 'processes',
     paletteLabel: 'CaptureIO',
     defaults: {
@@ -13399,7 +13390,7 @@ See the [I/O Protocol](https://www.erlang.org/doc/apps/stdlib/io_protocol.html) 
     
   RED.nodes.registerType('erlsupervisor',{
     color: '#E9967A',
-    icon: "font-awesome/fa-ambulance",
+    icon: "supervisor.svg",
     category: 'behaviour',
     paletteLabel: 'Supervisor',
     
@@ -13986,7 +13977,7 @@ Modules are installed in the Eshell that, for example, the docker image drops in
     
   RED.nodes.registerType('erlstatemachine',{
     color: '#FFCC66',
-    icon: "font-awesome/fa-gears",
+    icon: "statemachine.svg",
     category: 'behaviour',
     paletteLabel: 'State Machine',
     defaults: {
@@ -14216,7 +14207,7 @@ If this is undesired, the use "Asynchronous messaging" instead. Setting found in
     
   RED.nodes.registerType('erleventhandler',{
     color: '#FFCC66',
-    icon: "font-awesome/fa-snowflake-o",
+    icon: "eventmachine.svg",
     category: 'behaviour',
     paletteLabel: 'Event Handler',
     defaults: {
@@ -14415,7 +14406,7 @@ The `EventHandlerNodeDef` is the node definition of the event handler and it con
   (function(){
     RED.nodes.registerType('erlgenserver',{
     color: '#FFCC66',
-    icon: "font-awesome/fa-server",
+      icon: "genserver.svg",
     category: 'behaviour',
     paletteLabel: 'Generic Server',
     defaults: {

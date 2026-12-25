@@ -6,9 +6,16 @@
     "@gorenje/node-red-contrib-binary": [
         "parser-binary.png"
     ],
-    "@gregoriusrippenstein/erlang-red-process-nodes": [],
+    "@gregoriusrippenstein/erlang-red-process-nodes": [
+        "erlcaptureio.svg",
+        "erlprocess.svg"
+    ],
     "@gregoriusrippenstein/erlang-red-supervisor-node": [
-        "erlang.svg"
+        "erlang.svg",
+        "eventmachine.svg",
+        "genserver.svg",
+        "statemachine.svg",
+        "supervisor.svg"
     ],
     "@gregoriusrippenstein/erlang-red-unittest": [],
     "@gregoriusrippenstein/node-red-alias-nodes": [],
