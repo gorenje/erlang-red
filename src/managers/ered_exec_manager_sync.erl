@@ -233,7 +233,14 @@ push_out_stdout_stderr(
         stderrwires := StderrWires
     } = _State
 ) ->
-    [{stdout, StdoutBuffer}] = ets:lookup(Buffer, stdout),
+    StdoutBuffer =
+        case ets:lookup(Buffer, stdout) of
+            [{stdout, StdOut}] ->
+                StdOut;
+            _ ->
+                undefined
+        end,
+
     case StdoutBuffer of
         undefined ->
             %% Node-RED, even if there is no stdout, will push out a message
@@ -247,7 +254,14 @@ push_out_stdout_stderr(
             })
     end,
 
-    [{stderr, StderrBuffer}] = ets:lookup(Buffer, stderr),
+    StderrBuffer =
+        case ets:lookup(Buffer, stderr) of
+            [{stderr, StdErr}] ->
+                StdErr;
+            _ ->
+                undefined
+        end,
+
     case StderrBuffer of
         undefined ->
             ignore;
