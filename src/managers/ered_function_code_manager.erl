@@ -191,30 +191,38 @@ perform_func_code(
                 Msg
             ),
 
-            %% ensure that the returned value is a map with a websocket name
-            %% else warning the user.
-            NewMsg =
-                case ReturnedValue of
-                    #{'_ws' := WsName} ->
-                        ReturnedValue;
-                    #{} ->
-                        ReturnedValue#{?SetWsName};
-                    _ ->
-                        %% this can be a list of maps() for multiple out ports
-                        set_wsname_on_maps(ReturnedValue, WsName)
-                end,
-
-            case send_message_on_ports(Wires, NewMsg) of
-                unacceptable_response ->
-                    Msg2 = Msg#{failed_content => NewMsg},
-                    post_exception_or_debug(
-                        NodeDef,
-                        Msg2,
-                        <<"unacceptable response">>
-                    );
+            case ReturnedValue of
+                {error, _} ->
+                    dont_continue;
                 _ ->
-                    is_process_alive(From) andalso
-                        gen_server:cast(From, {func_completed_with, Msg})
+                    %% ensure that the returned value is a map with a websocket
+                    %% name else warning the user.
+                    NewMsg =
+                        case ReturnedValue of
+                            #{'_ws' := WsName} ->
+                                ReturnedValue;
+                            #{} ->
+                                ReturnedValue#{?SetWsName};
+                            _ ->
+                                %% this can be a list of maps() for
+                                %% multiple out ports
+                                set_wsname_on_maps(ReturnedValue, WsName)
+                        end,
+
+                    case send_message_on_ports(Wires, NewMsg) of
+                        unacceptable_response ->
+                            Msg2 = Msg#{failed_content => NewMsg},
+                            post_exception_or_debug(
+                                NodeDef,
+                                Msg2,
+                                <<"unacceptable response">>
+                            );
+                        _ ->
+                            is_process_alive(From) andalso
+                                gen_server:cast(
+                                    From, {func_completed_with, Msg}
+                                )
+                    end
             end;
         _ ->
             ?POST_MISSING_CODE(<<"function code not found">>)
@@ -235,7 +243,7 @@ execute_sync(
             Func(NodeDef, Msg, Context);
         Error ->
             ?POST_OFF_PARSE_ERROR,
-            NodeDef
+            {error, NodeDef}
     end.
 
 %%
@@ -269,9 +277,13 @@ is_code_parsable(ErlangCode) ->
             case erl_parse:parse_exprs(Tokens) of
                 {ok, Parsed} ->
                     {ok, Parsed};
+                {error, _} = E ->
+                    E;
                 Error ->
                     {error, Error}
             end;
+        {error, _} = E ->
+            E;
         Error ->
             {error, Error}
     end.

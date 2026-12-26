@@ -120,12 +120,20 @@
     io_lib:format("fun(NodeDef,Msg,Context) -> ~n ~s ~n end.", [Code])
 ).
 
+%% This is used to execute the initialise and finalise function code (if any)
+%% As such, this could be done a lot better, i.e. not using a macro but
+%% such is life at the moment.
 -define(ExecuteCodeInSync,
-    execute_sync(
-        ?WrapInFunction(Code),
-        NodeDef,
-        #{'_ws' => WsName}
-    )
+    case
+        execute_sync(
+            ?WrapInFunction(Code),
+            NodeDef,
+            #{'_ws' => WsName}
+        )
+    of
+        {error, ND} -> ND;
+        ND -> ND
+    end
 ).
 
 %% The node process should never go down. That is the premise upon which we
@@ -194,10 +202,6 @@ handle_event(
 %%
 %% Execute the "On Stop" code when the node is stopped. Which is the same
 %% as when this node is killed....
-%% TODO: ensure that folks don't put anything important in the "On Stop" tab
-%% TODO: because the code gets rarely executed (it would have to be executed
-%% TODO: each time this node is killed by a supervisor - for example - I don't
-%% TODO: think that happens at the moment).
 handle_event({stop, _WsName}, #{<<"finalize">> := <<>>} = NodeDef) ->
     NodeDef;
 handle_event({stop, WsName}, #{<<"finalize">> := Code} = NodeDef) ->
@@ -255,7 +259,8 @@ handle_msg(_, NodeDef) ->
 %% ----------------- helpers
 %%
 validate_erlang_code(#{<<"func">> := <<>>} = NodeDef, WsName) ->
-    node_status(WsName, NodeDef, "empty code not possible", "red", "dot");
+    node_status(WsName, NodeDef, "no code is best code", "grey", "dot"),
+    node_status_clear_after(2000, WsName, NodeDef);
 validate_erlang_code(#{<<"func">> := Code} = NodeDef, WsName) ->
     case check_code_for_function(Code) of
         is_function ->
@@ -266,7 +271,7 @@ validate_erlang_code(#{<<"func">> := Code} = NodeDef, WsName) ->
                 {ok, _ParsedCode} ->
                     node_status(WsName, NodeDef, "parsed", "green", "dot"),
                     node_status_clear_after(1000, WsName, NodeDef);
-                {error, {error, ErrorList}} ->
+                {error, ErrorList} ->
                     Msg = ?AddWsName(#{
                         error => compiler_list_to_json_list(ErrorList)
                     }),
@@ -278,8 +283,7 @@ validate_erlang_code(#{<<"func">> := Code} = NodeDef, WsName) ->
                         "red",
                         "dot"
                     );
-                Error ->
-                    io:format("ERROR : [~p] ~p ~n ", [Code, Error]),
+                _Error ->
                     node_status(WsName, NodeDef, "unknown error", "red", "dot")
             end
     end.
@@ -298,10 +302,16 @@ check_code_for_function(Code) ->
 %% See https://www.erlang.org/doc/apps/compiler/compile.html for details.
 compiler_list_to_json_list({_Line, _Module, _Desc} = Eroro) ->
     errorinfo_tuple_to_list(Eroro).
-errorinfo_tuple_to_list({Line, Module, Desc}) ->
+errorinfo_tuple_to_list({Line, Module, Desc}) when is_integer(Line) ->
     [
         % subtract 2 because there is a wrapper function around the code.
         list_to_binary(io_lib:format("Line: ~~~p", [Line - 2])),
+        Module,
+        list_to_binary(io_lib:format("~p", [Desc]))
+    ];
+errorinfo_tuple_to_list({Line, Module, Desc}) ->
+    [
+        list_to_binary(io_lib:format("Line: ~~~p", [Line])),
         Module,
         list_to_binary(io_lib:format("~p", [Desc]))
     ].
