@@ -71,7 +71,9 @@ handle_event(
 ) ->
     begin
         maps:remove('__stop_for_deploy', NodeDef)
-    end#{'_success_count' => 0, '_failures' => []};
+    end#{
+        '_success_count' => 0, '_failures' => []
+    };
 handle_event(
     {stop, WsName},
     #{<<"id">> := IdStr, <<"type">> := TypeStr} = NodeDef
@@ -482,7 +484,7 @@ eql_msg_op(Prop, SrcVal, <<"jsonata">>, ReqVal, Msg, FlowId) ->
                 _ ->
                     {failed,
                         jstr(
-                            "Prop '~p'~n~nJsota: ~p~n~n" ++
+                            "Prop '~p'~n~nJSONata: ~p~n~n" ++
                                 "Exp:~n~n'~p'~n~nWas:~n~n'~p'",
                             [Prop, ReqVal, Result, SrcVal]
                         )}
