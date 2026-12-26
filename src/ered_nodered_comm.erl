@@ -252,12 +252,22 @@ ws_from(Msg) ->
     end.
 
 %%
-%% helpers
+%% -------- helpers
+%%
+debug_string(
+    #{<<"id">> := IdStr, <<"z">> := ZStr, <<"name">> := Name} = _NodeDef,
+    Msg
+) when Name =/= <<>> ->
+    begin
+        debug_string(IdStr, ZStr, Msg)
+    end#{
+        <<"name">> => Name
+    };
 debug_string(#{<<"id">> := IdStr, <<"z">> := ZStr} = _NodeDef, Msg) ->
     debug_string(IdStr, ZStr, Msg).
 
 %% erlfmt:ignore the stars are lined up
-debug_string(NodeId,TabId,Msg) ->
+debug_string(NodeId, TabId, Msg) ->
     #{
       <<"id">>     => NodeId,
       <<"z">>      => TabId,
