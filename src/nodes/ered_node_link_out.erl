@@ -17,11 +17,14 @@
     debug/3,
     debug_string/2,
     node_status/5,
+    post_exception_or_debug/3,
+    unsupported/3,
     ws_from/1
 ]).
 
 -import(ered_nodes, [
     nodeid_to_pid/2,
+    jstr/1,
     jstr/2,
     send_msg_on/2,
     send_msg_to_connected_nodes/2,
@@ -30,8 +33,15 @@
 
 %%
 %%
-start(NodeDef, _WsName) ->
-    ered_node:start(NodeDef, ?MODULE).
+start(
+    #{<<"mode">> := Mode} = NodeDef, _WsName
+) when Mode =:= <<"link">>; Mode =:= <<"return">> ->
+    ered_node:start(NodeDef, ?MODULE);
+
+start(NodeDef, WsName) ->
+    ErrMsg = jstr("Node Config ~p", [NodeDef]),
+    unsupported(NodeDef, {websocket, WsName}, ErrMsg),
+    ered_node:start(NodeDef, ered_node_ignore).
 
 %%
 %%
@@ -55,32 +65,37 @@ handle_msg(
     end,
     {handled, NodeDef, dont_send_complete_msg};
 handle_msg(
-    {incoming, Msg},
+    {incoming, #{'_linkSource' := Ary} = Msg},
     #{<<"mode">> := <<"return">>} = NodeDef
 ) ->
-    case maps:find('_linkSource', Msg) of
-        {ok, Ary} ->
-            case last_value(Ary, []) of
-                empty ->
-                    ignore;
-                {ok, LinkBack, NewAry} ->
-                    send_to_link_call(
-                        maps:find(<<"node">>, LinkBack),
-                        maps:put('_linkSource', NewAry, Msg)
-                    )
-            end;
-        _ ->
-            ignore
+    case last_value(Ary, []) of
+        empty ->
+            ignore;
+        {ok, LinkBack, NewAry} ->
+            send_to_link_call(
+                maps:find(<<"node">>, LinkBack),
+                maps:put('_linkSource', NewAry, Msg)
+            )
     end,
     {handled, NodeDef, Msg};
 handle_msg(
     {incoming, #{?GetWsName} = Msg},
-    #{<<"mode">> := Mode} = NodeDef
+    #{<<"mode">> := <<"return">>} = NodeDef
 ) ->
-    ErrMsg = jstr("Unknown Mode: '~s'", [Mode]),
+    ErrMsg = jstr(
+        "Link Out in return mode received message without _linkSource"
+    ),
+    node_status(WsName, NodeDef, "nothing to return to", "red", "dot"),
+    debug(WsName, debug_string(NodeDef, ErrMsg), error),
+    %% also call this should not happen because that will cause unit tests
+    %% to fail.
     this_should_not_happen(NodeDef, io_lib:format("~p ~p\n", [ErrMsg, Msg])),
-    debug(WsName, debug_string(NodeDef, ErrMsg), notice),
-    ?NodeStatus(ErrMsg, "red", "dot"),
+    %%
+    %% NOTE TO SELF:
+    %%   DON'T POST EXCEPTIONS because that can lead to endless loops because
+    %%   there might well a catch node that pushes the message back to this
+    %%   link out node (it has happened).
+    %%
     {handled, NodeDef, Msg};
 handle_msg(_, NodeDef) ->
     {unhandled, NodeDef}.
