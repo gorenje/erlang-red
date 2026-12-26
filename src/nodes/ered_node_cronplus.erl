@@ -141,46 +141,67 @@ handle_event(
     %% Here we send the cron application our Pid an tell it to notify us
     %% when timer is completed. If the pid isn't available, then cancel the
     %% job automagically.
-    [FirstAgentRef | _] =
-        CronRefs = [
-            erlcron:cron(CronExpr, fun(JobRef, Time) ->
-                case is_process_alive(NodePid) of
-                    true ->
-                        Params = #{
-                            PropName => #{
-                                <<"triggerTimestamp">> => Time,
-                                <<"config">> => Cfg,
-                                <<"status">> => #{
-                                    <<"job_ref">> => JobRef
-                                }
-                            },
-                            <<"scheduledEvent">> => true,
-                            <<"topic">> => Topic,
-                            '_cron_job_ref' => JobRef
+    CronInitialisation = [
+        erlcron:cron(CronExpr, fun(JobRef, Time) ->
+            case is_process_alive(NodePid) of
+                true ->
+                    Params = #{
+                        PropName => #{
+                            <<"triggerTimestamp">> => Time,
+                            <<"config">> => Cfg,
+                            <<"status">> => #{
+                                <<"job_ref">> => JobRef
+                            }
                         },
+                        <<"scheduledEvent">> => true,
+                        <<"topic">> => Topic,
+                        '_cron_job_ref' => JobRef
+                    },
 
-                        gen_server:cast(
-                            NodePid,
-                            create_outgoing_msg(WsName, Params)
-                        );
-                    false ->
-                        erlcron:cancel(JobRef)
-                end
-            end)
-         || #{<<"expression">> := CronExpr, <<"topic">> := Topic} = Cfg <-
-                Options
-        ],
+                    gen_server:cast(
+                        NodePid,
+                        create_outgoing_msg(WsName, Params)
+                    );
+                false ->
+                    erlcron:cancel(JobRef)
+            end
+        end)
+     || #{<<"expression">> := CronExpr, <<"topic">> := Topic} = Cfg <-
+            Options
+    ],
 
-    %% update the status line with the next run of the first agent
-    [#{<<"topic">> := Topic} | _] = Options,
+    %% Highlight the first error in the node status, if there were any errors.
+    {CronFormatErrors, CronRefs} =
+        lists:splitwith(
+            fun
+                ({error, _}) -> true;
+                (_) -> false
+            end,
+            CronInitialisation
+        ),
 
-    node_status(
-        WsName,
-        NodeDef,
-        status_line(Topic, ecrn_reg:get(FirstAgentRef)),
-        "blue",
-        "ring"
-    ),
+    %% Check for errors
+    case {CronFormatErrors, CronRefs} of
+        {[], [FirstAgentRef | _]} ->
+            %% update the status line with the next run of the first agent
+            [#{<<"topic">> := Topic} | _] = Options,
+
+            node_status(
+                WsName,
+                NodeDef,
+                status_line(Topic, ecrn_reg:get(FirstAgentRef)),
+                "blue",
+                "ring"
+            );
+        {[{error, FirstErrMsg} | _], _Refs} ->
+            node_status(
+                WsName,
+                NodeDef,
+                jstr("Error: ~s", [FirstErrMsg]),
+                "red",
+                "dot"
+            )
+    end,
 
     NodeDef#{'_cron_refs' => CronRefs};
 handle_event(
