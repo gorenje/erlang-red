@@ -165,45 +165,54 @@ handle_rfc(
     Payload,
     Sep
 ) ->
-    DataOrig = ered_csv_parser_store:parse_string(
-        Sep,
-        <<"\"">>,
-        Payload,
-        % we deal with the headers
-        [{skip_headers, false}]
-    ),
+    try
+        DataOrig = ered_csv_parser_store:parse_string(
+            Sep,
+            <<"\"">>,
+            Payload,
+            % we deal with the headers
+            [{skip_headers, false}]
+        ),
 
-    % skip line can be done here since the header hasn't yet been defined
-    % just as Node-RED does it: skip first, then define header. Which means
-    % that a line of content can also be used as a header line.
-    DataStrings = skip_rows(DataOrig, convert_to_num(SkipRowCount)),
+        % skip line can be done here since the header hasn't yet been defined
+        % just as Node-RED does it: skip first, then define header. Which means
+        % that a line of content can also be used as a header line.
+        DataStrings = skip_rows(DataOrig, convert_to_num(SkipRowCount)),
 
-    % remove the first line if necessary
-    {ColNames, HeadlessData} = obtain_columns(
-        DataStrings, FirstRowIsHeader
-    ),
+        % remove the first line if necessary
+        {ColNames, HeadlessData} = obtain_columns(
+            DataStrings, FirstRowIsHeader
+        ),
 
-    % convert things to numeric values if necessary
-    NumericData = parse_nums(HeadlessData, ParseStringsToNumbers),
+        % convert things to numeric values if necessary
+        NumericData = parse_nums(HeadlessData, ParseStringsToNumbers),
 
-    case MultiOrOne of
-        <<"one">> ->
-            %% send_one_msg_per_row generates a {handle, ...} tuple
-            send_one_msg_per_row(
-                NodeDef,
-                Msg#{
+        case MultiOrOne of
+            <<"one">> ->
+                %% send_one_msg_per_row generates a {handle, ...} tuple
+                send_one_msg_per_row(
+                    NodeDef,
+                    Msg#{
+                        ?AddColumns(create_columns_values(ColNames))
+                    },
+                    NumericData,
+                    ColNames
+                );
+            <<"mult">> ->
+                Msg2 = Msg#{
+                    ?AddPayload(create_maps(NodeDef, NumericData, ColNames)),
                     ?AddColumns(create_columns_values(ColNames))
                 },
-                NumericData,
-                ColNames
-            );
-        <<"mult">> ->
-            Msg2 = Msg#{
-                ?AddPayload(create_maps(NodeDef, NumericData, ColNames)),
-                ?AddColumns(create_columns_values(ColNames))
-            },
-            send_msg_to_connected_nodes(NodeDef, Msg2),
-            {handled, NodeDef, Msg2}
+                send_msg_to_connected_nodes(NodeDef, Msg2),
+                {handled, NodeDef, Msg2}
+        end
+    catch
+        E:M:S ->
+            io:format("CSV: error ~p~n", [E]),
+            io:format("CSV: stack ~p~n", [S]),
+            ErrMsg = jstr("CSV Error ~p", [M]),
+            post_exception_or_debug(NodeDef, Msg, ErrMsg),
+            {handled, NodeDef, Msg}
     end.
 
 %%
