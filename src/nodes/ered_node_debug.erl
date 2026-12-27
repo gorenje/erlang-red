@@ -165,6 +165,17 @@ handle_status_setting(
 handle_status_setting(
     #{
         <<"tostatus">> := true,
+        <<"statusType">> := <<"auto">>,
+        <<"targetType">> := <<"msg">>,
+        <<"statusVal">> := PropName
+    } = NodeDef,
+    #{?GetWsName} = Msg
+) ->
+    Val = retrieve_prop_value(PropName, Msg),
+    node_status(WsName, NodeDef, Val, "grey", "dot");
+handle_status_setting(
+    #{
+        <<"tostatus">> := true,
         <<"statusType">> := StatusType
     } = NodeDef,
     Msg
