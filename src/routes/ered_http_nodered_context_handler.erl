@@ -170,7 +170,7 @@ contents_to_json({ok, KeyTupleList}) ->
         encode_json(#{
             <<"memory">> => maps:from_list([
                 {VarName, #{
-                    <<"msg">> => any_to_binary(Value),
+                    <<"msg">> => any_to_binary(Value, format_for_value(Value)),
                     <<"format">> => format_for_value(Value)
                 }}
              || {VarName, Value} <- KeyTupleList
@@ -196,6 +196,15 @@ any_to_list(V) when is_number(V) ->
     float_to_list(V, [{decimals, 5}]);
 any_to_list(V) ->
     V.
+
+%%
+any_to_binary(V, <<"Object">>) ->
+    V;
+any_to_binary(V, <<"array", _Re/bytes>>) ->
+    V;
+any_to_binary(V, _) ->
+    any_to_binary(V).
+
 %%
 any_to_binary(V) when is_binary(V) ->
     binary_to_list(V);
