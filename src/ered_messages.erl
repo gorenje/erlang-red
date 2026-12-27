@@ -62,6 +62,13 @@ jsonata_eval_or_error_msg(Jsonata, Msg) ->
                 [Jsonata, Error]
             ),
             jstr("jsonata error: ~p", [Jsonata]);
+        {undefined, Error} ->
+            %% TODO replace with proper logging
+            io:format(
+                "JSONata undefined key: [~p] ==> [~p]~n",
+                [Jsonata, Error]
+            ),
+            jstr("Error: ~p", [Error]);
         {unsupported, Error} ->
             %% TODO replace with proper logging
             io:format(
