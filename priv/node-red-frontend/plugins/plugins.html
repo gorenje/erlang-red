@@ -5561,6 +5561,8 @@ function ensureYourConfigNodeExists() {
         }
     }
 
+
+
     // Make sure the editor is completely loaded, before filling the sidebar with content.
     // Because only just before that, RED.nodes will be loaded.  Otherwise RED.nodes.getType("auto_layout_config") would 
     // return undefined, and RED.nodes.add would throw an exception...
@@ -5578,6 +5580,93 @@ function ensureYourConfigNodeExists() {
     // Update: function is called via the runtime-state event to fill in the form. See the bottom of this 
     // Update: function for that. This now works with NR5 and NR4.
     var dothisOneTimePlease = () => {
+
+        (function(){
+    let pushHistory = (ndes) => {
+        let hst = {
+            t: "move",
+            dirty: RED.nodes.dirty(),
+            nodes: ndes
+        }
+        RED.history.push(hst)
+    };
+
+    let nodeWillChange = (nde) => {
+        return {
+            n: nde,
+            ox: nde.x,
+            oy: nde.y,
+            moved: nde.moved
+        }
+    };
+
+    let redrawAndUpdateHistoryOnChange = (changes) => {
+        if (changes.length > 0) {
+            pushHistory(changes)
+            RED.nodes.dirty(true);
+            RED.view.redraw(true);
+        }
+    }
+
+    RED.actions.remove("auto-alignment:align-link-to-destination")
+    RED.actions.add("auto-alignment:align-link-to-destination", () => {
+        if (RED.view.selection().links?.length > 0) {
+            let changedNodes = []
+
+            RED.view.selection().links.forEach( lnk => {
+                // the difference between the beginning and end of the link
+                let diff = Math.abs(lnk.y1 - lnk.y2)
+                if (diff == 0) return;
+
+                changedNodes.push(nodeWillChange(lnk.source))
+
+                // here we move the source to match the target, which means
+                // adding the diff or subtracting the diff from the source 
+                // y value
+                lnk.source.y += (lnk.y1 > lnk.y2 ? -diff : diff)
+                lnk.source.moved = true
+                lnk.source.dirty = true
+            })
+            
+            redrawAndUpdateHistoryOnChange(changedNodes);
+        }
+    })
+
+    RED.actions.remove("auto-alignment:align-link-to-source")
+    RED.actions.add("auto-alignment:align-link-to-source", () => {
+        if (RED.view.selection().links?.length > 0) {
+            let changedNodes = []
+
+            RED.view.selection().links.forEach(lnk => {
+                let diff = Math.abs(lnk.y1 - lnk.y2)
+                if (diff == 0) return;
+
+                changedNodes.push(nodeWillChange(lnk.target))
+
+                lnk.target.y += (lnk.y1 > lnk.y2 ? diff : -diff)
+                lnk.target.moved = true
+                lnk.target.dirty = true
+            })
+
+            redrawAndUpdateHistoryOnChange(changedNodes);
+        }
+    })
+})();
+        
+        let alignLockEventHandler = (elem, funct) => {
+            let actions = []
+            $('input.align-lock').each( (i,e) => {
+                if ( $(e).is(":checked") ) { 
+                    actions[parseInt($(e).data("order"))] = $(e).data("action")
+                }
+            })
+
+            actions.forEach( action => {
+                RED.actions.invoke(action)
+            })
+        }
+        RED.events.on('view:selection-changed', alignLockEventHandler)
+
         // Register an action so the user could bind a keyboard shortcut to show the auto-layout sidebar
         // but avoid an "Error: Cannot override existing action" error in the browser console:
         if( RED.actions.list().filter( (d) => { return d.id == "core:auto-layout-flow"} ).length == 0 ) {
@@ -5652,6 +5741,19 @@ function ensureYourConfigNodeExists() {
             RED.view.select(sle);
         })
 
+        // a "double click" on a checked radio, unchecks it, leaving none of the radios in the group checked.
+        $('input.align-lock').on('click', function(e){
+            if (e.ctrlKey || e.metaKey || (e.timeStamp - window.aaLastClickTS < 300)) {
+                $(this).prop('checked', false);
+            }
+            window.aaLastClickTS = e.timeStamp
+        });
+
+        $('input.align-lock').on('change', function(e){
+            // this prevents re-application of new alignment lock on an existing selection.
+            RED.view.select(false)
+        })
+
         // do this here because when the flows:loaded event is triggered, our 
         // config node is ready to be used to fill in the form default values.
         let fillInSidebarForm = () => {
@@ -5685,6 +5787,74 @@ function ensureYourConfigNodeExists() {
             <button type="button" id="auto-layout-button" style="font-size: larger;width:100%;background-color: yellowgreen;color:white;border: none;height: 32px;margin-top: 30px;">Execute auto-layout</button>
 
             <button type="button" id="auto-layout-revert-button" style="font-size: smaller;width:50%;background-color: rgb(225, 119, 129); color: rgb(246, 246, 246); border: 1px solid rgb(173, 22, 37); height: 32px; margin-top: 30px;"><i class="fa fa-undo"></i> Undo</button>
+        
+        <hr/>
+
+            <div class="form-row">
+                <label for="align-lock-left" class="w-30"><i style="width: 17px;" class="fa fa-align-left"></i> <span>Lock Align Left</span></label>
+                <input class='align-lock' data-order="1" data-action="core:align-selection-to-left" type="radio" name="align-h" id="align-lock-left" style="display:inline-block; width:15px; vertical-align:baseline;">
+            </div>
+            
+            <div class="form-row">
+                <label for="align-lock-center" class="w-30"><i style="width: 17px;" class="fa fa-align-center"></i> <span>Lock Align Center</span></label>
+                <input class='align-lock' data-order="2" data-action="core:align-selection-to-center" type="radio" name="align-h" id="align-lock-center" style="display:inline-block; width:15px; vertical-align:baseline;">
+            </div>
+            
+            <div class="form-row">
+                <label for="align-lock-right" class="w-30"><i style="width: 17px;" class="fa fa-align-right"></i> <span>Lock Align Right</span></label>
+                <input class='align-lock' data-order="3" data-action="core:align-selection-to-right" type="radio" name="align-h" id="align-lock-right" style="display:inline-block; width:15px; vertical-align:baseline;">
+            </div>
+
+            <div class="form-row" style="height:10px;">
+            </div>
+
+            <div class="form-row">
+                <label for="align-lock-top" class="w-30"><i style="width: 17px;" class="fa fa-arrow-up"></i> <span>Lock Align Top</span></label>
+                <input class='align-lock' data-order="4" data-action="core:align-selection-to-top" type="radio" name="align-v" id="align-lock-top" style="display:inline-block; width:15px; vertical-align:baseline;">
+            </div>
+
+            <div class="form-row">
+                <label for="align-lock-middle" class="w-30"><i style="width: 17px;" class="fa fa-minus"></i> <span>Lock Align Middle</span></label>
+                <input class='align-lock' data-order="5" data-action="core:align-selection-to-middle" type="radio" name="align-v" id="align-lock-middle" style="display:inline-block; width:15px; vertical-align:baseline;">
+            </div>
+            
+            <div class="form-row">
+                <label for="align-lock-bottom" class="w-30"><i style="width: 17px;" class="fa fa-arrow-down"> </i><span>Lock Align Bottom</span></label>
+                <input class='align-lock' data-order="6" data-action="core:align-selection-to-bottom" type="radio" name="align-v" id="align-lock-bottom" style="display:inline-block; width:15px; vertical-align:baseline;">
+            </div>
+
+            <div class="form-row" style="height:10px;">
+            </div>
+
+            <div class="form-row">
+                <label for="align-lock-distribute-vertical" class="w-30"><i style="width: 17px;" class="fa fa-ellipsis-v"> </i><span>Lock Align Distribute Vertical</span></label>
+                <input class='align-lock' data-order="10" data-action="core:distribute-selection-vertically" type="radio" name="align-d" id="align-lock-distribute-vertical" style="display:inline-block; width:15px; vertical-align:baseline;">
+            </div>
+            
+            <div class="form-row">
+                <label for="align-lock-distribute-horizontal" class="w-30"><i style="width: 17px;" class="fa fa-ellipsis-h"> </i><span>Lock Align Distribute Horizontal</span></label>
+                <input class='align-lock' data-order="11" data-action="core:distribute-selection-horizontally" type="radio" name="align-d" id="align-lock-distribute-horizontal" style="display:inline-block; width:15px; vertical-align:baseline;">
+            </div>
+
+            <div class="form-row" style="height:10px;">
+            </div>
+            
+            <div class="form-row">
+                <label for="lock-link-align-destination" class="w-30"><i style="width: 17px;" class="fa fa-long-arrow-left"> </i><span>Lock Link-Align to Destination</span></label>
+                <input class='align-lock' data-order="7" data-action="auto-alignment:align-link-to-destination" type="radio" name="align-link" id="lock-link-align-destination" style="display:inline-block; width:15px; vertical-align:baseline;">
+            </div>
+            
+            <div class="form-row">
+                <label for="lock-link-align-source" class="w-30"><i style="width: 17px;" class="fa fa-long-arrow-right"> </i><span>Lock Link-Align to Source</span></label>
+                <input class='align-lock' data-order="8" data-action="auto-alignment:align-link-to-source" type="radio" name="align-link" id="lock-link-align-source" style="display:inline-block; width:15px; vertical-align:baseline;">
+            </div>
+
+
+            <div class="form-row">
+                <span><small><i>
+                    Hold Ctrl or Meta keys to uncheck selected options or double click on option.
+                </i></small></span>
+            </div>
         </div>
     </div>
 </script>
