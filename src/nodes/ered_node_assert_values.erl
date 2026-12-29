@@ -36,6 +36,7 @@
 -import(ered_nodered_comm, [
     assert_failure/3,
     debug/3,
+    post_exception_or_debug/3,
     send_to_debug_sidebar/2,
     node_status/5
 ]).
@@ -99,7 +100,28 @@ handle_event(_, NodeDef) ->
 
 %%
 %%
-handle_msg({incoming, Msg}, NodeDef) ->
+handle_msg({incoming, #{?GetWsName} = Msg}, NodeDef) ->
+    try
+        %% occasionally because attributes are incorrectly set, this causes
+        %% exceptions to happen. Annoyingly these are difficult to associate
+        %% with the failing assert, so we have to capture these exceptions.
+        do_the_heavy_lifting(Msg, NodeDef)
+    catch
+        E:M:S ->
+            ErrMsg = jstr("type error:~n~n~p~n~n~p~n~n~p", [E, M, S]),
+            post_exception_or_debug(NodeDef, Msg, ErrMsg),
+            Failures = [{failure, <<"Node Failed">>, <<"Exception Happened">>}],
+            post_failures(Failures, NodeDef, Msg),
+            ErrMsg2 = jstr("~p : ~p", [E, M]),
+            node_status(WsName, NodeDef, ErrMsg2, "red", "dot"),
+            {handled, NodeDef, Msg}
+    end;
+handle_msg(_, NodeDef) ->
+    {unhandled, NodeDef}.
+
+%%
+%%
+do_the_heavy_lifting(Msg, NodeDef) ->
     Msg2 = check_rules(maps:get(<<"rules">>, NodeDef), NodeDef, Msg),
 
     %% this option is relatively new, so there are only instances of
@@ -136,9 +158,7 @@ handle_msg({incoming, Msg}, NodeDef) ->
             ),
             send_msg_to_connected_nodes(NodeDef, Msg2),
             {handled, NodeDef, Msg2}
-    end;
-handle_msg(_, NodeDef) ->
-    {unhandled, NodeDef}.
+    end.
 
 %%
 %% ------------- Helpers
