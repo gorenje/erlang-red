@@ -109,7 +109,7 @@ handle_call(
                             %% Has the ETS table disappeared because the process
                             %% has already completed? Then don't resend the data.
                             lists:member(Buffer, ets:all()) andalso
-                                push_out_stdout_stderr(State),
+                                push_out_stdout_stderr(State, 15),
 
                             post_off_done(
                                 #{<<"pid">> => MachPid, <<"code">> => 15},
@@ -153,7 +153,7 @@ handle_info({timeout, _, 'TIMEOUT-KILL'}, #{machinepid := MachPid} = State) ->
 %%
 %%
 handle_info(
-    {'DOWN', MachPid, process, _ErlangPid, Status},
+    {'DOWN', MachPid, process, _ErlangPid, ExitStatus},
     #{buffers := Buffer, timer := TimerRef} = State
 ) ->
     case TimerRef of
@@ -163,21 +163,27 @@ handle_info(
             ok
     end,
 
-    lists:member(Buffer, ets:all()) andalso push_out_stdout_stderr(State),
-
-    Status2 =
-        case Status of
+    RealWorldStatus =
+        case ExitStatus of
             normal ->
                 #{<<"code">> => 0};
             {exit_status, Num} ->
-                #{<<"code">> => Num};
+                case exec:status(Num) of
+                    {status, RealNum} ->
+                        #{<<"code">> => RealNum};
+                    _ ->
+                        #{<<"code">> => Num}
+                end;
             _ ->
-                #{<<"code">> => jstr("Unknown: ~p", [Status])}
+                #{<<"code">> => jstr("Unknown: ~p", [ExitStatus])}
         end#{
             <<"pid">> => MachPid
         },
 
-    post_off_done(Status2, State),
+    lists:member(Buffer, ets:all()) andalso
+        push_out_stdout_stderr(State, RealWorldStatus),
+
+    post_off_done(RealWorldStatus, State),
 
     {stop, normal, State};
 %%
@@ -225,13 +231,16 @@ terminate(Event, _State) ->
 %%
 %% ------------------ helpers
 %%
+push_out_stdout_stderr(State, Code) when is_number(Code) ->
+    push_out_stdout_stderr(State, #{<<"code">> => Code});
 push_out_stdout_stderr(
     #{
         message := Msg,
         buffers := Buffer,
         stdoutwires := StdoutWires,
         stderrwires := StderrWires
-    } = _State
+    } = _State,
+    #{<<"code">> := _RcCode} = Rc
 ) ->
     StdoutBuffer =
         case ets:lookup(Buffer, stdout) of
@@ -246,11 +255,13 @@ push_out_stdout_stderr(
             %% Node-RED, even if there is no stdout, will push out a message
             %% here. But only in the exec-mode, not spawn-mode.
             send_msg_on(StdoutWires, Msg#{
-                <<"payload">> => <<"">>
+                <<"payload">> => <<"">>,
+                <<"rc">> => Rc
             });
         _ ->
             send_msg_on(StdoutWires, Msg#{
-                <<"payload">> => ?ToPayload(StdoutBuffer)
+                <<"payload">> => ?ToPayload(StdoutBuffer),
+                <<"rc">> => Rc
             })
     end,
 
@@ -267,7 +278,8 @@ push_out_stdout_stderr(
             ignore;
         _ ->
             send_msg_on(StderrWires, Msg#{
-                <<"payload">> => ?ToPayload(StderrBuffer)
+                <<"payload">> => ?ToPayload(StderrBuffer),
+                <<"rc">> => Rc
             })
     end.
 
