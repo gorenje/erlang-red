@@ -34,6 +34,9 @@
 -import(ered_nodes, [
     send_msg_to_connected_nodes/2
 ]).
+-import(ered_messages, [
+    decode_json/1
+]).
 
 %%
 %%
@@ -68,6 +71,28 @@ handle_msg(
     Query = flatten_values(maps:to_list(OrigQuery), []),
     send_msg_to_connected_nodes(NodeDef, Msg#{<<"payload">> => Query}),
     {handled, NodeDef, Msg#{<<"payload">> => Query}};
+handle_msg(
+    {outgoing,
+        #{
+            <<"req">> := #{
+                <<"body">> := Body,
+                <<"headers">> := #{
+                    <<"content-type">> := <<"application/json">>
+                }
+            }
+        } = Msg},
+    #{<<"method">> := <<"post">>} = NodeDef
+) ->
+    Msg2 =
+        try
+            Msg#{<<"payload">> => decode_json(Body)}
+        catch
+            _E:_M:_S ->
+                %% if this wasn't JSON, then return the Msg as is.
+                Msg
+        end,
+    send_msg_to_connected_nodes(NodeDef, Msg2),
+    {handled, NodeDef, Msg2};
 handle_msg({outgoing, Msg}, NodeDef) ->
     send_msg_to_connected_nodes(NodeDef, Msg),
     {handled, NodeDef, Msg};
