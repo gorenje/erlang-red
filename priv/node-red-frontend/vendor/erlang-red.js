@@ -491,12 +491,131 @@ window.ErlangRED = (function(){
         DOMPurify.addHook("afterSanitizeAttributes", window.captainHook);
     }
 
+
+    function indicateThatFunctionsHaveStartAndStop() {
+
+        let badgeContent = (path) => {
+          const docsBadge = document.createElementNS("http://www.w3.org/2000/svg", "g")
+
+          const pageOutline = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+          pageOutline.setAttribute("x", 0);
+          pageOutline.setAttribute("y", 0);
+          pageOutline.setAttribute("rx", 2);
+          pageOutline.setAttribute("width", 7);
+          pageOutline.setAttribute("height", 10);
+          docsBadge.appendChild(pageOutline)
+
+          const pageLines = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          pageLines.setAttribute("d", path)
+          docsBadge.appendChild(pageLines)
+
+          return docsBadge;
+        }
+
+        RED.view.annotations.register("function-node-has-finalize", {
+          type: "badge",
+          class: "red-ui-flow-node-docs",
+          element: function (node) {
+            // path was modified using https://yqnn.github.io/svg-path-editor/
+              return badgeContent("M 2 2 L 3 5 L 2 8 L 5 8 L 4 5 L 5 2 L 2 2 M 3 6 L 4 6 L 4 7 L 3 7 L 3 6")
+          },
+          show: function (n) {
+              return n.type == "function" && n.finalize != ""
+          },
+            popover: {
+                content: function(n, popoverInstance) {
+                    if (!n.finalize) { return null }
+
+                    let backTicks = "```"
+                    let infoText = `${backTicks}\n${n.finalize}\n${backTicks}`
+                    infoText = RED.utils.renderMarkdown(infoText || "")
+
+                    const editInfo = function() {
+                        if (popoverInstance) { popoverInstance.close() }
+                        RED.editor.edit(n)
+                        setTimeout(() => {
+                            $('#red-ui-tab-func-tab-finalize').find('a').trigger('mousedown').trigger('mouseup')
+                        },200)
+                    }
+
+                    const section = $('<div class="red-ui-sidebar-section red-ui-flow-annotation-popover-section"></div>')
+                    const banner = $('<div class="red-ui-sidebar-banner"></div>').appendTo(section)
+                    $('<div class="red-ui-sidebar-banner-icon"><i class="fa fa-info"></i></div>').appendTo(banner)
+                    $(`<div class="red-ui-sidebar-banner-label">ON STOP</div>`).appendTo(banner)
+                    const tools = $('<div class="red-ui-sidebar-banner-tools"></div>').appendTo(banner)
+                    const canEdit = RED.user.hasPermission('flows.write') && !RED.workspaces.isLocked()
+                    if (canEdit) {
+                        const editButton = $('<button type="button" data-i18n="[title]common.label.edit"><i class="fa fa-pencil"></i></button>').appendTo(tools)
+                        editButton.on('click', function(evt) {
+                            evt.preventDefault()
+                            evt.stopPropagation()
+                            editInfo()
+                        })
+                    }
+                    const body = $('<div class="red-ui-flow-annotation-popover-body"></div>').appendTo(section)
+                    RED.utils.renderInfoText(infoText, body, { collapseSections: false });
+                    return section
+                },
+                width: 400
+          }
+        })
+
+        RED.view.annotations.register("function-node-has-start", {
+          type: "badge",
+          class: "red-ui-flow-node-docs",
+          element: function (node) {
+            // path was modified using https://yqnn.github.io/svg-path-editor/
+              return badgeContent("M 2 2 L 3 5 L 2 8 L 5 8 L 4 5 L 5 2 L 2 2 M 3 3 L 4 3 L 4 4 L 3 4 L 3 3")
+          },
+          show: function (n) {
+              return n.type == "function" && n.initialize != ""
+          },
+          popover: {
+                content: function(n, popoverInstance) {
+                    if (!n.initialize) { return null }
+
+                    let backTicks = "```"
+                    let infoText = `${backTicks}\n${n.initialize}\n${backTicks}`
+                    infoText = RED.utils.renderMarkdown(infoText || "")
+
+                    const editInfo = function() {
+                        if (popoverInstance) { popoverInstance.close() }
+                        RED.editor.edit(n)
+                        setTimeout(() => {
+                            $('#red-ui-tab-func-tab-init').find('a').trigger('mousedown').trigger('mouseup')
+                        },200)
+                    }
+
+                    const section = $('<div class="red-ui-sidebar-section red-ui-flow-annotation-popover-section"></div>')
+                    const banner = $('<div class="red-ui-sidebar-banner"></div>').appendTo(section)
+                    $('<div class="red-ui-sidebar-banner-icon"><i class="fa fa-info"></i></div>').appendTo(banner)
+                    $(`<div class="red-ui-sidebar-banner-label">ON START</div>`).appendTo(banner)
+                    const tools = $('<div class="red-ui-sidebar-banner-tools"></div>').appendTo(banner)
+                    const canEdit = RED.user.hasPermission('flows.write') && !RED.workspaces.isLocked()
+                    if (canEdit) {
+                        const editButton = $('<button type="button" data-i18n="[title]common.label.edit"><i class="fa fa-pencil"></i></button>').appendTo(tools)
+                        editButton.on('click', function(evt) {
+                            evt.preventDefault()
+                            evt.stopPropagation()
+                            editInfo()
+                        })
+                    }
+                    const body = $('<div class="red-ui-flow-annotation-popover-body"></div>').appendTo(section)
+                    RED.utils.renderInfoText(infoText, body, { collapseSections: false });
+                    return section
+                },
+                width: 400
+          }
+        })
+    }
+
     return {
         init: () => {
             defineCustomDropHandler()
             capturePreFlightAjaxCalls()
             addErlangToMonaco()
             setupDocumentationalLinks()
+            indicateThatFunctionsHaveStartAndStop()
         }
     };
 })();
