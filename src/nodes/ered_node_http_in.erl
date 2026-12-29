@@ -62,9 +62,10 @@ handle_event(_, NodeDef) ->
 %%
 %% outgoing message is triggered by the ered_http_node_http_in_handler module
 handle_msg(
-    {outgoing, #{<<"req">> := #{<<"query">> := Query}} = Msg},
+    {outgoing, #{<<"req">> := #{<<"query">> := OrigQuery}} = Msg},
     #{<<"method">> := <<"get">>} = NodeDef
 ) ->
+    Query = flatten_values(maps:to_list(OrigQuery), []),
     send_msg_to_connected_nodes(NodeDef, Msg#{<<"payload">> => Query}),
     {handled, NodeDef, Msg#{<<"payload">> => Query}};
 handle_msg({outgoing, Msg}, NodeDef) ->
@@ -72,3 +73,18 @@ handle_msg({outgoing, Msg}, NodeDef) ->
     {handled, NodeDef, Msg};
 handle_msg(_, NodeDef) ->
     {unhandled, NodeDef}.
+
+%%
+%% ---- helpers
+%%
+%%
+%% Query as it comes from Cowboy is a Map containing lists of binaries
+%% for the values, This is great since parameters can occur multiple times
+%% and each have their representation. If the array only contains a single
+%%
+flatten_values([], Acc) ->
+    maps:from_list(Acc);
+flatten_values([{Para, [V | []]} | Rest], Acc) when is_binary(V) ->
+    flatten_values(Rest, [{Para, V} | Acc]);
+flatten_values([Hdr | Rest], Acc) ->
+    flatten_values(Rest, [Hdr | Acc]).
