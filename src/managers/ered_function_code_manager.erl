@@ -47,7 +47,19 @@
 end).
 
 -define(POST_OFF_PARSE_ERROR,
-    ErrMsg = jstr("Stanza: {{{ ~p }}} Error: ~p", [jstr(ErlangCode), Error]),
+    ErrMsg =
+        case Error of
+            {error, {LineNo, erl_parse, ErrorInfoMsg}} ->
+                jstr(
+                    "Erlang Stanza:~n{{{ ~p }}}~n~nParse error line ~p~n~n~s",
+                    [jstr(ErlangCode), LineNo, ErrorInfoMsg]
+                );
+            _ ->
+                jstr(
+                    "Erlang Stanza:~n{{{ ~p }}}~nHad Error:~n ~p",
+                    [jstr(ErlangCode), Error]
+                )
+        end,
     node_status(ws_from(Msg), NodeDef, "parse error", "red", "dot"),
     post_exception_or_debug(NodeDef, Msg, ErrMsg)
 ).
