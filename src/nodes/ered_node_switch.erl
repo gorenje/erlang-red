@@ -170,6 +170,16 @@ deal_with_msg(
 
 %%
 %%
+-spec obtain_operator_value(
+    Operator :: binary(),
+    OperatorValue :: binary(),
+    Msg :: map(),
+    FlowId :: binary()
+) ->
+    {ok, Value :: any()}
+    | {error, Reason :: binary()}
+    | {not_found, ProperyName :: binary()}
+    | {unsupported, Reason :: binary()}.
 obtain_operator_value(<<"jsonata">>, OpVal, Msg, FlowId) ->
     Msg2 = ered_jsonata_compiler:add_context_provider(Msg, FlowId),
     case erlang_red_jsonata:execute(OpVal, Msg2) of
@@ -219,6 +229,14 @@ obtain_operator_value(OpType, OpVal, _Msg, _FlowId) ->
 
 %%
 %%
+-spec does_rule_match(
+    Op :: binary(),
+    OpCompVal :: any() | {not_found, Name :: binary()},
+    MsgVal :: any()
+) ->
+    true
+    | false
+    | {unsupported, Reason :: binary()}.
 does_rule_match(<<"neq">>, {not_found, _}, _MsgVal) ->
     true;
 does_rule_match(
@@ -264,19 +282,80 @@ does_rule_match(Op, OpCompVal, MsgVal) ->
         jstr("unsupported rule ~p [~p] [~p]", [Op, OpCompVal, MsgVal])}.
 %%
 %%
-does_rule_match(Op, Type, OpVal, MsgVal, #{?GetFlowId} = NodeDef, Msg) ->
+-spec does_rule_match(
+    Operator :: binary(),
+    %% <<"vt">>
+    Type :: binary(),
+    %% <<"v">>
+    OpVal :: binary(),
+    MsgVal :: any(),
+    Rule :: map(),
+    NodeDef :: map(),
+    Msg :: map()
+) ->
+    true
+    | false
+    | stop_on_error
+    | unsupported.
+does_rule_match(
+    <<"btwn">>,
+    _Type,
+    _OpVal,
+    MsgVal,
+    #{
+        <<"v">> := PropName1,
+        <<"vt">> := SrcName1,
+        <<"v2">> := PropName2,
+        <<"v2t">> := SrcName2
+    } = _Rule,
+    #{?GetFlowId} = NodeDef,
+    Msg
+) ->
+    Value1 = obtain_operator_value(SrcName1, PropName1, Msg, FlowId),
+
+    case Value1 of
+        {error, ErrMsg} ->
+            post_exception_or_debug(NodeDef, Msg, ErrMsg),
+            stop_on_error;
+        {unsupported, ErrMsg} ->
+            unsupported(NodeDef, Msg, ErrMsg),
+            false;
+        {not_found, _} ->
+            false;
+        {ok, OpVal1} ->
+            Value2 = obtain_operator_value(SrcName2, PropName2, Msg, FlowId),
+
+            case Value2 of
+                {error, ErrMsg} ->
+                    post_exception_or_debug(NodeDef, Msg, ErrMsg),
+                    stop_on_error;
+                {unsupported, ErrMsg} ->
+                    unsupported(NodeDef, Msg, ErrMsg),
+                    false;
+                {not_found, _} ->
+                    false;
+                {ok, OpVal2} ->
+                    is_same(MsgVal, OpVal2) orelse
+                        is_same(MsgVal, OpVal1) orelse
+                        (MsgVal < OpVal1 andalso MsgVal > OpVal2) orelse
+                        (MsgVal > OpVal1 andalso MsgVal < OpVal2)
+            end
+    end;
+does_rule_match(Op, Type, OpVal, MsgVal, _Rule, #{?GetFlowId} = NodeDef, Msg) ->
     case obtain_operator_value(Type, OpVal, Msg, FlowId) of
         {ok, OpCompVal} ->
             case does_rule_match(Op, OpCompVal, MsgVal) of
                 {unsupported, ErrMsg} ->
-                    unsupported(NodeDef, Msg, ErrMsg);
+                    unsupported(NodeDef, Msg, ErrMsg),
+                    unsupported;
                 V ->
                     V
             end;
         {not_found, PropName} ->
             case does_rule_match(Op, {not_found, PropName}, MsgVal) of
                 {unsupported, ErrMsg} ->
-                    unsupported(NodeDef, Msg, ErrMsg);
+                    unsupported(NodeDef, Msg, ErrMsg),
+                    unsupported;
                 V ->
                     V
             end;
@@ -720,7 +799,7 @@ handle_check_all_rules(
             {ok, Type} = maps:find(<<"vt">>, Rule),
             {ok, OpVal} = maps:find(<<"v">>, Rule),
 
-            case does_rule_match(Op, Type, OpVal, Val, NodeDef, Msg) of
+            case does_rule_match(Op, Type, OpVal, Val, Rule, NodeDef, Msg) of
                 true ->
                     %% switch node does not generate complete message for the
                     %% complete node - make sense since the switch node is only
@@ -873,7 +952,7 @@ handle_stop_after_one(
             {ok, Type} = maps:find(<<"vt">>, Rule),
             {ok, OpVal} = maps:find(<<"v">>, Rule),
 
-            case does_rule_match(Op, Type, OpVal, Val, NodeDef, Msg) of
+            case does_rule_match(Op, Type, OpVal, Val, Rule, NodeDef, Msg) of
                 true ->
                     send_msg_on(Wires, Msg);
                 stop_on_error ->
