@@ -139,6 +139,13 @@ handle_msg(_, NodeDef) ->
 
 %%
 %%
+%% execWithPipe has possibility of taking the command from the Msg object
+%% but only if the NodeDef command is empty
+start_command_running(
+  #{<<"cmd">> := CmdStr} = Msg,
+  #{<<"command">> := <<>>, <<"type">> := <<"execWithPipe">>} = NodeDef
+) ->
+    start_command_running(CmdStr, Msg, NodeDef);
 start_command_running(Msg, #{<<"command">> := CmdStr} = NodeDef) ->
     start_command_running(CmdStr, Msg, NodeDef).
 
