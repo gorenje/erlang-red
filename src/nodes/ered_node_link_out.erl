@@ -37,7 +37,6 @@ start(
     #{<<"mode">> := Mode} = NodeDef, _WsName
 ) when Mode =:= <<"link">>; Mode =:= <<"return">> ->
     ered_node:start(NodeDef, ?MODULE);
-
 start(NodeDef, WsName) ->
     ErrMsg = jstr("Node Config ~p", [NodeDef]),
     unsupported(NodeDef, {websocket, WsName}, ErrMsg),
