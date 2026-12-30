@@ -27,7 +27,7 @@
   0},
  {<<"erlang_red_jsonata">>,
   {git,"https://github.com/gorenje/erlang-red-jsonata",
-       {ref,"4189b73f6a53c04829f1f0bce760511e9837b54e"}},
+       {ref,"91ae397a2dbeed4feb36e4ffeed17b0efebff02a"}},
   0},
  {<<"erlang_red_parsers">>,
   {git,"https://github.com/gorenje/erlang-red-type-parsers",
