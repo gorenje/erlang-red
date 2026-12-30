@@ -32,12 +32,6 @@
     obtain_link_node_pid/2
 ]).
 
--define(SetUpTimer,
-    erlang:start_timer(
-        maps:get(<<"timeout">>, NodeDef), self(), {msg_timed_out, Msg}
-    )
-).
-
 %%
 %%
 start(#{<<"timeout">> := Val} = NodeDef, _WsName) ->
@@ -67,10 +61,9 @@ handle_event(_, NodeDef) ->
 %%
 %% Dynamic link type, the message should contain the target details.
 handle_msg(
-    {incoming, #{<<"target">> := Target} = Msg},
+    {incoming, #{<<"target">> := Target, ?GetWsName} = Msg},
     #{<<"linkType">> := <<"dynamic">>} = NodeDef
 ) ->
-    #{?GetWsName} = Msg,
     case obtain_link_node_pid(Target, WsName) of
         [] ->
             ErrMsg = jstr("Error: target link-in node '~s' not found", [Target]),
@@ -80,7 +73,9 @@ handle_msg(
             %% is an error
             send_msg_on_by_pids(
                 [Pid],
-                update_linksource(NodeDef, Msg#{'_timeout_ref' => ?SetUpTimer})
+                update_linksource(NodeDef, Msg#{
+                    '_timeout_ref' => create_timer(NodeDef, Msg)
+                })
             );
         _Pids ->
             ErrMsg = jstr("multiple nodes found for msg.target '~s'", [Target]),
@@ -101,7 +96,10 @@ handle_msg(
     #{<<"linkType">> := <<"static">>, <<"links">> := Links} = NodeDef
 ) ->
     send_msg_on(
-        Links, update_linksource(NodeDef, Msg#{'_timeout_ref' => ?SetUpTimer})
+        Links,
+        update_linksource(NodeDef, Msg#{
+            '_timeout_ref' => create_timer(NodeDef, Msg)
+        })
     ),
     {handled, NodeDef, dont_send_complete_msg};
 % static target, no links defined --> ignore
@@ -125,7 +123,7 @@ handle_msg(
 %% the message on to all the nodes connected to us, i.e. the 'wires'
 %% attribute.
 handle_msg({link_return, #{'_timeout_ref' := TRef} = Msg}, NodeDef) ->
-    erlang:cancel_timer(TRef),
+    erlang:cancel_timer(TRef, [{async, true}, {info, false}]),
     send_msg_to_connected_nodes(NodeDef, Msg),
     {handled, NodeDef, Msg};
 handle_msg({link_return, Msg}, NodeDef) ->
@@ -137,13 +135,24 @@ handle_msg(_, NodeDef) ->
 %%
 %% --------------------- Helpers
 %%
-update_linksource(NodeDef, Msg) ->
-    {ok, IdStr} = maps:find(<<"id">>, NodeDef),
-    LinkBack = #{<<"id">> => generate_id(32), <<"node">> => IdStr},
+update_linksource(
+    #{<<"id">> := IdStr} = _NodeDef,
+    #{'_timeout_ref' := TRef} = Msg
+) ->
+    LinkBack = #{
+        <<"id">> => generate_id(32),
+        <<"node">> => IdStr,
+        <<"timer">> => TRef
+    },
 
     case maps:find('_linkSource', Msg) of
         {ok, Ary} ->
-            maps:put('_linkSource', Ary ++ [LinkBack], Msg);
+            Msg#{'_linkSource' => Ary ++ [LinkBack]};
         _ ->
-            maps:put('_linkSource', [LinkBack], Msg)
+            Msg#{'_linkSource' => [LinkBack]}
     end.
+
+%%
+%%
+create_timer(#{<<"timeout">> := Timeout} = _NodeDef, Msg) ->
+    erlang:start_timer(Timeout, self(), {msg_timed_out, Msg}).

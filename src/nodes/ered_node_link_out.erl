@@ -70,10 +70,10 @@ handle_msg(
     case last_value(Ary, []) of
         empty ->
             ignore;
-        {ok, LinkBack, NewAry} ->
+        {ok, #{<<"node">> := NodeId, <<"timer">> := TRef}, NewAry} ->
             send_to_link_call(
-                maps:find(<<"node">>, LinkBack),
-                maps:put('_linkSource', NewAry, Msg)
+                NodeId,
+                Msg#{'_timeout_ref' => TRef, '_linkSource' => NewAry}
             )
     end,
     {handled, NodeDef, Msg};
@@ -102,7 +102,7 @@ handle_msg(_, NodeDef) ->
 %%
 %% ------------------ helpers
 %%
-send_to_link_call({ok, NodeId}, #{?GetWsName} = Msg) ->
+send_to_link_call(NodeId, #{?GetWsName} = Msg) ->
     case nodeid_to_pid(WsName, NodeId) of
         {error, _} ->
             ignore;
