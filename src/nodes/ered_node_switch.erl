@@ -137,7 +137,7 @@ deal_with_msg(
                         Msg
                     )
             end;
-        property_not_found_on_msg ->
+        property_not_found ->
             case CheckAll of
                 <<"true">> ->
                     %% last flag indicates that nothing has yet matched -
@@ -173,8 +173,8 @@ deal_with_msg(
 obtain_operator_value(<<"jsonata">>, OpVal, Msg, FlowId) ->
     Msg2 = ered_jsonata_compiler:add_context_provider(Msg, FlowId),
     case erlang_red_jsonata:execute(OpVal, Msg2) of
-        {ok, {unbound_context_key, _KeyName}} ->
-            {ok, undefined};
+        {ok, {unbound_context_key, KeyName}} ->
+            {not_found, KeyName};
         {ok, Result} ->
             {ok, Result};
         {undefined, _Result} ->
@@ -197,7 +197,21 @@ obtain_operator_value(<<"msg">>, OpVal, Msg, _FlowId) ->
         {ok, Val, _} ->
             {ok, Val};
         _ ->
-            {error, jstr("value not found on msg: ~p", [OpVal])}
+            {not_found, OpVal}
+    end;
+obtain_operator_value(<<"flow">>, OpVal, #{?GetWsName} = _Msg, FlowId) ->
+    case ered_context_flow:retrieve(WsName, FlowId, OpVal) of
+        {ok, Value} ->
+            {ok, Value};
+        not_found ->
+            {not_found, OpVal}
+    end;
+obtain_operator_value(<<"global">>, OpVal, #{?GetWsName} = _Msg, _FlowId) ->
+    case ered_context_global:retrieve(WsName, OpVal) of
+        {ok, Value} ->
+            {ok, Value};
+        not_found ->
+            {not_found, OpVal}
     end;
 obtain_operator_value(OpType, OpVal, _Msg, _FlowId) ->
     {unsupported,
@@ -205,6 +219,24 @@ obtain_operator_value(OpType, OpVal, _Msg, _FlowId) ->
 
 %%
 %%
+does_rule_match(<<"neq">>, {not_found, _}, _MsgVal) ->
+    true;
+does_rule_match(
+    Op, {not_found, _}, _MsgVal
+) when
+    Op =:= <<"eq">>;
+    Op =:= <<"gte">>;
+    Op =:= <<"gt">>;
+    Op =:= <<"lt">>;
+    Op =:= <<"lte">>;
+    Op =:= <<"bleq">>;
+    Op =:= <<"cont">>;
+    Op =:= <<"hask">>
+->
+    false;
+does_rule_match(Op, {not_found, PropName}, MsgVal) ->
+    {unsupported,
+        jstr("unsupported rule ~p for not_found ~p", [Op, PropName, MsgVal])};
 does_rule_match(<<"neq">>, OpCompVal, MsgVal) ->
     is_not_same(OpCompVal, MsgVal);
 does_rule_match(<<"eq">>, OpCompVal, MsgVal) ->
@@ -236,6 +268,13 @@ does_rule_match(Op, Type, OpVal, MsgVal, #{?GetFlowId} = NodeDef, Msg) ->
     case obtain_operator_value(Type, OpVal, Msg, FlowId) of
         {ok, OpCompVal} ->
             case does_rule_match(Op, OpCompVal, MsgVal) of
+                {unsupported, ErrMsg} ->
+                    unsupported(NodeDef, Msg, ErrMsg);
+                V ->
+                    V
+            end;
+        {not_found, PropName} ->
+            case does_rule_match(Op, {not_found, PropName}, MsgVal) of
                 {unsupported, ErrMsg} ->
                     unsupported(NodeDef, Msg, ErrMsg);
                 V ->
@@ -275,6 +314,10 @@ does_regex_match(
                 nomatch ->
                     false
             end;
+        {not_found, PropName} ->
+            ErrMsg = jstr("~p property not found ~p", [OpType, PropName]),
+            post_exception_or_debug(NodeDef, Msg, ErrMsg),
+            false;
         {error, ErrMsg} ->
             post_exception_or_debug(NodeDef, Msg, ErrMsg),
             false;
@@ -408,18 +451,11 @@ jsonata_expression(Stanza, Msg, NodeDef) ->
 %% variable.
 %%
 %% ---> ENV variables aren't supported
-obtain_compare_to_value(<<"msg">>, PropName, Msg, _FlowId) ->
-    case get_prop({ok, PropName}, Msg) of
-        {ok, Val, _} ->
-            {ok, Val};
-        _ ->
-            property_not_found_on_msg
-    end;
 obtain_compare_to_value(<<"jsonata">>, PropName, Msg, FlowId) ->
     Msg2 = ered_jsonata_compiler:add_context_provider(Msg, FlowId),
     case erlang_red_jsonata:execute(PropName, Msg2) of
         {ok, {unbound_context_key, _KeyName}} ->
-            property_not_found_on_msg;
+            property_not_found;
         {ok, Result} ->
             {ok, Result};
         {undefined, _Result} ->
@@ -431,23 +467,62 @@ obtain_compare_to_value(<<"jsonata">>, PropName, Msg, FlowId) ->
         {exception, {_E, M, _S}} ->
             {exception, M}
     end;
+obtain_compare_to_value(<<"msg">>, PropName, Msg, _FlowId) ->
+    case get_prop({ok, PropName}, Msg) of
+        {ok, Val, _} ->
+            {ok, Val};
+        _ ->
+            property_not_found
+    end;
 obtain_compare_to_value(<<"flow">>, PropName, #{?GetWsName} = _Msg, FlowId) ->
     case ered_context_flow:retrieve(WsName, FlowId, PropName) of
         {ok, Value} ->
             {ok, Value};
         not_found ->
-            property_not_found_on_msg
+            property_not_found
     end;
 obtain_compare_to_value(<<"global">>, PropName, #{?GetWsName} = _Msg, _FlowId) ->
     case ered_context_global:retrieve(WsName, PropName) of
         {ok, Value} ->
             {ok, Value};
         not_found ->
-            property_not_found_on_msg
+            property_not_found
     end;
 obtain_compare_to_value(PropType, PropName, _Msg, _FlowId) ->
     {unsupported,
         jstr("unsupported property: ~p with type ~p", [PropName, PropType])}.
+
+%%
+%%
+has_operator_missing_value(
+    #{<<"vt">> := <<"global">>, <<"v">> := PropName} = _Rule,
+    #{?GetWsName} = _Msg,
+    _NodeDef
+) ->
+    case ered_context_global:retrieve(WsName, PropName) of
+        {ok, _} -> false;
+        not_found -> true
+    end;
+has_operator_missing_value(
+    #{<<"vt">> := <<"flow">>, <<"v">> := PropName} = _Rule,
+    #{?GetWsName} = _Msg,
+    #{?GetFlowId} = _NodeDef
+) ->
+    case ered_context_flow:retrieve(WsName, FlowId, PropName) of
+        {ok, _} -> false;
+        not_found -> true
+    end;
+has_operator_missing_value(
+    #{<<"vt">> := <<"msg">>, <<"v">> := PropName} = _Rule,
+    Msg,
+    _NodeDef
+) ->
+    case get_prop({ok, PropName}, Msg) of
+        {ok, _V, _} -> false;
+        _ -> true
+    end;
+has_operator_missing_value(_Rule, _Msg, _NodeDef) ->
+    false.
 
 %%%%%%%
 %%
@@ -489,6 +564,30 @@ handle_check_all_rules(
             handle_check_all_rules(
                 Rules, Val, MoreWires, NodeDef, Msg, R orelse HadMatch
             );
+        {<<"eq">>, _} ->
+            %% eq can be equal if the comparison value also does not exist
+            %% e.g. flow or global context also has a missing value.
+            case has_operator_missing_value(Rule, Msg, NodeDef) of
+                true ->
+                    send_msg_on(Wires, Msg),
+                    handle_check_all_rules(
+                        Rules,
+                        Val,
+                        MoreWires,
+                        NodeDef,
+                        Msg,
+                        true
+                    );
+                false ->
+                    handle_check_all_rules(
+                        Rules,
+                        Val,
+                        MoreWires,
+                        NodeDef,
+                        Msg,
+                        HadMatch
+                    )
+            end;
         _ ->
             handle_check_all_rules(
                 Rules, Val, MoreWires, NodeDef, Msg, HadMatch
@@ -661,7 +760,7 @@ handle_stop_after_one(
             send_msg_on(Wires, Msg);
         <<"else">> ->
             send_msg_on(Wires, Msg);
-        {<<"jsonata_exp">>, _} ->
+        <<"jsonata_exp">> ->
             %% this is completely independent of the comparison value
             {ok, JsonataStanza} = maps:find(<<"v">>, Rule),
             %% sanity check
@@ -670,6 +769,15 @@ handle_stop_after_one(
                 true ->
                     send_msg_on(Wires, Msg);
                 _ ->
+                    handle_stop_after_one(Rules, Val, MoreWires, NodeDef, Msg)
+            end;
+        <<"eq">> ->
+            %% eq can be equal if the comparison value also does not exist
+            %% e.g. flow or global context also has a missing value.
+            case has_operator_missing_value(Rule, Msg, NodeDef) of
+                true ->
+                    send_msg_on(Wires, Msg);
+                false ->
                     handle_stop_after_one(Rules, Val, MoreWires, NodeDef, Msg)
             end;
         _ ->
