@@ -64,6 +64,10 @@ handle_call({kill_command, Signal}, _From, #{machinepid := MachPid} = State) ->
     exec:kill(MachPid, sig_to_num(binary_to_atom(Signal))),
     {reply, ok, State};
 handle_call(
+    run_command, _From, #{command := Cmd} = State
+) when Cmd =:= <<>>; Cmd =:= "" ->
+    {reply, {error, <<"empty_command">>}, State};
+handle_call(
     run_command,
     _From,
     #{

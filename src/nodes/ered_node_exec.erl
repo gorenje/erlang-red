@@ -142,8 +142,8 @@ handle_msg(_, NodeDef) ->
 %% execWithPipe has possibility of taking the command from the Msg object
 %% but only if the NodeDef command is empty
 start_command_running(
-  #{<<"cmd">> := CmdStr} = Msg,
-  #{<<"command">> := <<>>, <<"type">> := <<"execWithPipe">>} = NodeDef
+    #{<<"cmd">> := CmdStr} = Msg,
+    #{<<"command">> := <<>>, <<"type">> := <<"execWithPipe">>} = NodeDef
 ) ->
     start_command_running(CmdStr, Msg, NodeDef);
 start_command_running(Msg, #{<<"command">> := CmdStr} = NodeDef) ->
@@ -236,18 +236,30 @@ start_command_running(
 
     MachPid = gen_server:call(ExecPid, run_command),
 
-    case maps:get(<<"addpayTo">>, NodeDef, <<>>) of
-        <<"stdin">> ->
-            case get_prop(AddPayload, Msg) of
-                {ok, V, _} ->
-                    gen_server:call(ExecPid, {stdin, V});
-                _ ->
-                    gen_server:call(ExecPid, {stdin, ""})
-            end;
+    case MachPid of
+        {error, ErrMsg} ->
+            post_exception_or_debug(NodeDef, Msg, ErrMsg),
+            node_status(
+                ws_from(Msg),
+                NodeDef,
+                jstr("error:~s", [ErrMsg]),
+                "red",
+                "dot"
+            ),
+            NodeDef;
         _ ->
-            ignore
-    end,
+            case maps:get(<<"addpayTo">>, NodeDef, <<>>) of
+                <<"stdin">> ->
+                    case get_prop(AddPayload, Msg) of
+                        {ok, V, _} ->
+                            gen_server:call(ExecPid, {stdin, V});
+                        _ ->
+                            gen_server:call(ExecPid, {stdin, ""})
+                    end;
+                _ ->
+                    ignore
+            end,
 
-    ?PostPidAsStatus(integer_to_binary(MachPid)),
-
-    NodeDef#{'_process_list' => [{MachPid, ExecPid}] ++ ProcessList}.
+            ?PostPidAsStatus(integer_to_binary(MachPid)),
+            NodeDef#{'_process_list' => [{MachPid, ExecPid}] ++ ProcessList}
+    end.

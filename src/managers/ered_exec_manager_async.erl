@@ -67,16 +67,23 @@ handle_call({kill_command, Signal}, _From, State) ->
     exec:kill(?MACHPID, sig_to_num(binary_to_atom(Signal))),
     {reply, ok, State};
 handle_call(run_command, _From, State) ->
-    {ok, Pid, MachPid} =
+    ExecRunResult =
         case ?STDIN of
             true ->
                 exec:run(?CMD, [stdin, stdout, stderr, monitor]);
             _ ->
                 exec:run(?CMD, [stdout, stderr, monitor])
         end,
-    ?TIMEOUT > 0 andalso erlang:start_timer(?TIMEOUT * 1000, self(), 'TIMEOUT'),
-    State2 = setelement(9, setelement(8, State, Pid), MachPid),
-    {reply, MachPid, State2};
+
+    case ExecRunResult of
+        {ok, Pid, MachPid} ->
+            ?TIMEOUT > 0 andalso
+                erlang:start_timer(?TIMEOUT * 1000, self(), 'TIMEOUT'),
+            State2 = setelement(9, setelement(8, State, Pid), MachPid),
+            {reply, MachPid, State2};
+        {error, _} = R ->
+            {reply, R, State}
+    end;
 handle_call({stdin, Content}, _From, State) ->
     exec:send(?MACHPID, Content),
     R = exec:send(?MACHPID, eof),
