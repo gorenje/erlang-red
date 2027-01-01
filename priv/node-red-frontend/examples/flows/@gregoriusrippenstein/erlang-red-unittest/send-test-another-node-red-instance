@@ -1,0 +1,416 @@
+[
+    {
+        "id": "12afd9df1233f087",
+        "type": "tab",
+        "label": "send flow to node red server to be tested",
+        "disabled": false,
+        "info": "Send flow to another Node-RED instance for testing.\n\nThe <a class=\"ahl-node-only\" data-ids=\"6361c114aa0f538f\">[patch]</a> endpoint should really be an option but option verb isn't supported by Node-RED. It's used to decide whether the test remote button should be shown or not, i.e. the endpoint indicates that this flow has been installed.\n\nThe <a class=\"ahl-node-only\" data-ids=\"3c03146bc2279763\">[post]</a> endpoint takes a flow definition and sends it off to the other Node-RED instance for testing. The other Node-RED instance is defined in the <a class=\"ahl-node-only\" data-ids=\"7a1f2f1cae54481f\">set msg.url</a> node.\n\nFinally the <a class=\"ahl-node-only\" data-ids=\"fdd625bfadca7ee0\">[ws] websocket</a>  node obtains any status updates from the assert nodes and posts these into this Node-RED instance so that test results are shown here.\n\nThe Node-RED test instance url is also used by the <a class=\"ahl-node-only\" data-ids=\"fdd625bfadca7ee0\">[ws] websocket</a> node.\n",
+        "env": [
+            {
+                "name": "FlowHubTokenName",
+                "type": "str",
+                "value": "local+localdev@main"
+            }
+        ]
+    },
+    {
+        "id": "4a466e97240b0621",
+        "type": "http request",
+        "z": "12afd9df1233f087",
+        "name": "",
+        "method": "POST",
+        "ret": "txt",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 1083.1700057983398,
+        "y": 388.5238151550293,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "fdd625bfadca7ee0",
+        "type": "websocket in",
+        "z": "12afd9df1233f087",
+        "name": "",
+        "server": "",
+        "client": "80ed3d41c0bd26f1",
+        "x": 545.1700057983398,
+        "y": 489.5446586608887,
+        "wires": [
+            [
+                "5d6428bdb9f04c8b"
+            ]
+        ]
+    },
+    {
+        "id": "193555265c65ec01",
+        "type": "debug",
+        "z": "12afd9df1233f087",
+        "name": "unknown websocket notification",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1678.9200057983398,
+        "y": 636.4196586608887,
+        "wires": []
+    },
+    {
+        "id": "3c03146bc2279763",
+        "type": "http in",
+        "z": "12afd9df1233f087",
+        "name": "",
+        "url": "/UnitTesting/:flowid/testworkspace/remote",
+        "method": "post",
+        "upload": false,
+        "skipBodyParsing": false,
+        "swaggerDoc": "",
+        "x": 473.92000579833984,
+        "y": 388.5238151550293,
+        "wires": [
+            [
+                "3318d862ed868e02",
+                "7a1f2f1cae54481f"
+            ]
+        ]
+    },
+    {
+        "id": "6361c114aa0f538f",
+        "type": "http in",
+        "z": "12afd9df1233f087",
+        "name": "",
+        "url": "/UnitTesting/:flowid/testworkspace/remote",
+        "method": "patch",
+        "upload": false,
+        "skipBodyParsing": false,
+        "swaggerDoc": "",
+        "x": 315.17000579833984,
+        "y": 251.54459762573242,
+        "wires": [
+            [
+                "3318d862ed868e02"
+            ]
+        ]
+    },
+    {
+        "id": "3318d862ed868e02",
+        "type": "http response",
+        "z": "12afd9df1233f087",
+        "name": "",
+        "statusCode": "200",
+        "headers": {},
+        "x": 788.9200057983398,
+        "y": 251.54459762573242,
+        "wires": []
+    },
+    {
+        "id": "0b63c63f24a73774",
+        "type": "switch",
+        "z": "12afd9df1233f087",
+        "name": "drop heartbeats",
+        "property": "payload.topic",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "neq",
+                "v": "hb",
+                "vt": "str"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 1,
+        "x": 1200.0774269104004,
+        "y": 593.4196586608887,
+        "wires": [
+            [
+                "636083a6be172b10"
+            ]
+        ]
+    },
+    {
+        "id": "7a1f2f1cae54481f",
+        "type": "change",
+        "z": "12afd9df1233f087",
+        "name": "",
+        "rules": [
+            {
+                "p": "url",
+                "pt": "msg",
+                "t": "set",
+                "to": "\"http://erlangred-nodered-template:1880/cfg/UnitTesting/\" & $$.req.params.flowid & \"/testworkspace\"",
+                "tot": "jsonata"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 863.4200057983398,
+        "y": 388.5238151550293,
+        "wires": [
+            [
+                "4a466e97240b0621"
+            ]
+        ]
+    },
+    {
+        "id": "675481d197be9fbd",
+        "type": "ClientCode",
+        "z": "12afd9df1233f087",
+        "name": "node status update",
+        "clientcode": "let nodeid = msg.payload.topic.match(/status\\/(.+)/)[1]\n\n// prevent the status values from disappearing since I want to check the results\nif (JSON.stringify(msg.payload.data) != \"{}\") {\n    $.post({\n        type: \"POST\",\n        url: \"UnitTesting/\" + nodeid + \"/showstatus\",\n        data: JSON.stringify(msg.payload.data),\n        headers: {\"content-type\": \"application/json\"}\n    });\n}",
+        "format": "javascript",
+        "removereqres": true,
+        "rules": [],
+        "x": 1638.9200057983398,
+        "y": 567.4196586608887,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "636083a6be172b10",
+        "type": "switch",
+        "z": "12afd9df1233f087",
+        "name": "msg.topic filter",
+        "property": "payload.topic",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "case": false,
+                "t": "regex",
+                "v": "^status/.+",
+                "vt": "str"
+            },
+            {
+                "t": "eq",
+                "v": "notification/runtime-state",
+                "vt": "str"
+            },
+            {
+                "t": "eq",
+                "v": "notification/runtime-deploy",
+                "vt": "str"
+            },
+            {
+                "t": "eq",
+                "v": "unittesting:testresults",
+                "vt": "str"
+            },
+            {
+                "t": "else"
+            }
+        ],
+        "checkall": "false",
+        "repair": false,
+        "outputs": 5,
+        "x": 1398.9200057983398,
+        "y": 593.4196586608887,
+        "wires": [
+            [
+                "675481d197be9fbd"
+            ],
+            [],
+            [],
+            [
+                "1836b5cd01c9e3da"
+            ],
+            [
+                "193555265c65ec01"
+            ]
+        ]
+    },
+    {
+        "id": "1836b5cd01c9e3da",
+        "type": "switch",
+        "z": "12afd9df1233f087",
+        "name": "unittesting:testresults",
+        "property": "payload.data.status",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "eq",
+                "v": "not-supported",
+                "vt": "str"
+            },
+            {
+                "t": "eq",
+                "v": "failed",
+                "vt": "str"
+            },
+            {
+                "t": "eq",
+                "v": "stopped",
+                "vt": "str"
+            },
+            {
+                "t": "else"
+            }
+        ],
+        "checkall": "false",
+        "repair": false,
+        "outputs": 4,
+        "x": 1977.1700057983398,
+        "y": 606.4196586608887,
+        "wires": [
+            [
+                "f6d6be5c78d1ee1b"
+            ],
+            [
+                "3cbb9197cf130264"
+            ],
+            [
+                "4577029b6698aa56"
+            ],
+            [
+                "850b270bc493dfce"
+            ]
+        ]
+    },
+    {
+        "id": "850b270bc493dfce",
+        "type": "debug",
+        "z": "12afd9df1233f087",
+        "name": "unknown testresult notification",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 2297.17000579834,
+        "y": 625.9196586608887,
+        "wires": []
+    },
+    {
+        "id": "f6d6be5c78d1ee1b",
+        "type": "ClientCode",
+        "z": "12afd9df1233f087",
+        "name": "notify that test wasn't supported",
+        "clientcode": "RED.notify(`Flow <b>${msg.payload.data.flowid}</b> is not supported by Node-RED`, {type: \"warning\"})",
+        "format": "javascript",
+        "removereqres": false,
+        "rules": [],
+        "x": 2297.17000579834,
+        "y": 490.9926071166992,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "3cbb9197cf130264",
+        "type": "ClientCode",
+        "z": "12afd9df1233f087",
+        "name": "notify that the flow failed",
+        "clientcode": "RED.notify(`Flow <b>${msg.payload.data.flowid}</b> failed by Node-RED`, {type: \"error\"})",
+        "format": "javascript",
+        "removereqres": false,
+        "rules": [
+            {
+                "p": "payload",
+                "pt": "msg",
+                "t": "default",
+                "to": "",
+                "tot": "str"
+            }
+        ],
+        "x": 2277.17000579834,
+        "y": 535.9682909647624,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "5d6428bdb9f04c8b",
+        "type": "json",
+        "z": "12afd9df1233f087",
+        "name": "",
+        "property": "payload",
+        "action": "obj",
+        "pretty": false,
+        "x": 892.3922691345215,
+        "y": 593.4196586608887,
+        "wires": [
+            [
+                "ace64beed120e767"
+            ]
+        ]
+    },
+    {
+        "id": "ace64beed120e767",
+        "type": "split",
+        "z": "12afd9df1233f087",
+        "name": "",
+        "splt": "\\n",
+        "spltType": "str",
+        "arraySplt": 1,
+        "arraySpltType": "len",
+        "stream": false,
+        "addname": "",
+        "property": "payload",
+        "x": 1031.234848022461,
+        "y": 593.4196586608887,
+        "wires": [
+            [
+                "0b63c63f24a73774"
+            ]
+        ]
+    },
+    {
+        "id": "4577029b6698aa56",
+        "type": "ClientCode",
+        "z": "12afd9df1233f087",
+        "name": "notify stopped flow",
+        "clientcode": "RED.notify(`Flow <b>${msg.payload.data.flowid}</b> stopped by Node-RED`, {type: \"info\"})",
+        "format": "javascript",
+        "removereqres": false,
+        "rules": [
+            {
+                "p": "payload",
+                "pt": "msg",
+                "t": "default",
+                "to": "",
+                "tot": "str"
+            }
+        ],
+        "x": 2257.17000579834,
+        "y": 580.9439748128257,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "80ed3d41c0bd26f1",
+        "type": "websocket-client",
+        "path": "ws://erlangred-nodered-template:1880/cfg/comms",
+        "tls": "",
+        "wholemsg": "false",
+        "hb": "0",
+        "subprotocol": "",
+        "headers": []
+    },
+    {
+        "id": "759bf59441ec3d17",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "@gregoriusrippenstein/node-red-contrib-introspection": "0.16.2"
+        }
+    }
+]
