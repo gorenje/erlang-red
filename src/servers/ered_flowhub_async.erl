@@ -147,8 +147,7 @@ push_off_flowdata(WsName, SubmitData) ->
                     list_to_binary(io_lib:format("~s/v1/flows", [HostName])),
                     [
                         {"FlowHub-API-Version", "Redeel"},
-                        {"Authorization",
-                            list_to_binary(io_lib:format("Bearer ~s", [Token]))},
+                        {"Authorization", create_bearer_stanza(Token)},
                         {"X-FHB-TOKEN", Token}
                     ],
                     "application/json; charset=utf-8",
@@ -165,19 +164,29 @@ push_off_flowdata(WsName, SubmitData) ->
                 <<"{ \"status\": \"error\", \"msg\": \"nope\" }">>
         end,
 
-    case Obj = json:decode(list_to_binary(ResponseBody)) of
-        #{<<"status">> := <<"failed">>, <<"msg">> := Msg} ->
-            WsName ! flowhub_submit_result(error, Msg, Obj);
-        #{<<"status">> := <<"nochange">>} ->
-            Msg = <<"succeed but no change">>,
-            WsName ! flowhub_submit_result(warning, Msg, Obj);
-        #{<<"status">> := <<"ok">>} ->
-            Msg = <<"flow submission succeed">>,
-            WsName ! flowhub_submit_result(success, Msg, Obj);
+    case ResponseBody of
+        _ when ResponseBody =:= []; ResponseBody =:= <<>> ->
+            Msg = <<"empty response">>,
+            WsName !
+                flowhub_submit_result(error, Msg, #{
+                    <<"status">> => <<"failed">>,
+                    <<"msg">> => <<"empty response">>
+                });
         _ ->
-            io:format("FlowHubPush: Unknown response: ~p~n", [Obj]),
-            Msg = <<"unknown response">>,
-            WsName ! flowhub_submit_result(error, Msg, Obj)
+            case Obj = json:decode(list_to_binary(ResponseBody)) of
+                #{<<"status">> := <<"failed">>, <<"msg">> := Msg} ->
+                    WsName ! flowhub_submit_result(error, Msg, Obj);
+                #{<<"status">> := <<"nochange">>} ->
+                    Msg = <<"succeed but no change">>,
+                    WsName ! flowhub_submit_result(warning, Msg, Obj);
+                #{<<"status">> := <<"ok">>} ->
+                    Msg = <<"flow submission succeed">>,
+                    WsName ! flowhub_submit_result(success, Msg, Obj);
+                _ ->
+                    io:format("FlowHubPush: Unknown response: ~p~n", [Obj]),
+                    Msg = <<"unknown response">>,
+                    WsName ! flowhub_submit_result(error, Msg, Obj)
+            end
     end.
 
 %%
@@ -187,3 +196,9 @@ flowhub_submit_result(Type, Msg, Obj = #{<<"revision">> := Rev}) ->
     {flowhub_submit_result, Type, Msg, Obj#{<<"flowrevision">> => Rev}};
 flowhub_submit_result(Type, Msg, Obj) ->
     {flowhub_submit_result, Type, Msg, Obj}.
+
+%%
+%%
+create_bearer_stanza(Token) ->
+    B64Token = binary_to_list(base64:encode(Token)),
+    list_to_binary(io_lib:format("Bearer ~s", [B64Token])).
