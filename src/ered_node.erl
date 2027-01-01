@@ -124,6 +124,7 @@ handle_cast({completed_msg = MsgType, FromNodeDef, Msg}, {Module, NodeDef}) ->
 %% it exists.
 %% This exception has not been handled by another catch node.
 handle_cast({exception = MsgType, From, Msg, ErrMsg}, {Module, NodeDef}) ->
+    ered_msgtracer_manager:node_received_msg(NodeDef, self(), Msg),
     Results = Module:handle_msg(
         {MsgType, From, Msg, ErrMsg},
         bump_counter(MsgType, NodeDef)
@@ -137,6 +138,16 @@ handle_cast(
         {MsgType, From, Msg, ErrMsg},
         bump_counter(MsgType, NodeDef)
     ),
+    %% for handled exceptions, if the handler ignores the message, it didn't
+    %% "receive" it, i.e. it didn't handle it. So this is irrelevant for
+    %% the message tracing. Also when we transmit the message tracing,
+    %% it's the original Msg object, not the modified Msg.
+    case Results of
+        {handled, _, dont_send_complete_msg} ->
+            ignore;
+        {handled, _NewNodeDef, _NewMsg} ->
+            ered_msgtracer_manager:node_received_msg(NodeDef, self(), Msg)
+    end,
     handle_msg_responder(MsgType, Msg, Module, Results, post_completed);
 %%
 %% This is for setting the active flag on the NodeDef - this is used for
