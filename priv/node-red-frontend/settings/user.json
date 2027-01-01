@@ -3,7 +3,7 @@
     "view": {
       "view-store-zoom": false,
       "view-store-position": false,
-      "view-show-grid": true,
+      "view-show-grid": false,
       "view-snap-grid": false,
       "view-grid-size": "20",
       "view-node-status": true,
@@ -45,28 +45,28 @@
         "key": "ctrl-e"
       },
       "presenter-mode:align-link-to-destination": {
-          "key": "alt-a d",
-          "scope": "red-ui-workspace"
+        "key": "alt-a d",
+        "scope": "red-ui-workspace"
       },
       "presenter-mode:align-link-to-source": {
-          "key": "alt-a s",
-          "scope": "red-ui-workspace"
+        "key": "alt-a s",
+        "scope": "red-ui-workspace"
       },
       "presenter-mode:presenter-mode-next": {
-          "key": "alt-p n",
-          "scope": "*"
+        "key": "alt-p n",
+        "scope": "*"
       },
       "presenter-mode:presenter-mode-previous": {
-          "key": "alt-p p",
-          "scope": "*"
+        "key": "alt-p p",
+        "scope": "*"
       },
       "presenter-mode:presenter-mode-reset": {
-          "key": "alt-p r",
-          "scope": "*"
+        "key": "alt-p r",
+        "scope": "*"
       },
       "presenter-mode:presenter-mode-toggle": {
-          "key": "ctrl-p",
-          "scope": "*"
+        "key": "ctrl-p",
+        "scope": "*"
       }
     },
     "dialog": {
@@ -77,65 +77,66 @@
     },
     "sidebar": {
       "state": {
-        "v": 4,
-        "tabs": [],
         "primary": {
-          "width": 750,
-          "top": {
+          "bottom": {
+            "active": "debug",
+            "hidden": false,
             "tabs": [
-              "info",
+              "debug"
+            ]
+          },
+          "top": {
+            "active": "context",
+            "height": 947,
+            "hidden": false,
+            "tabs": [
               "help",
               "config",
               "context",
-              "UnitTestingErlangRed",
               "Flow2Mermaid",
-              "FlowHubDiff",
               "IntrospectionMsgTrace",
-              "IntrospectionObfuscation",
               "IntrospectionLint",
               "IntrospectionCapture",
               "ScratchPad",
               "FlowCompare",
-              "erlconfig",
               "sidebar-auto-layout",
-              "FlowCompare"
-            ],
-            "height": 955,
-            "hidden": false,
-            "active": "config"
+              "erlconfig"
+            ]
           },
-          "bottom": {
-            "tabs": [
-              "debug"
-            ],
-            "hidden": false,
-            "active": "debug"
-          }
+          "width": 517
         },
         "secondary": {
-          "width": 613,
-          "top": {
-            "tabs": [
-              "explorer"
-            ],
-            "height": 739,
-            "hidden": false,
-            "active": "explorer"
-          },
           "bottom": {
-            "tabs": [
-              "palette"
-            ],
+            "active": "UnitTestingErlangRed",
             "hidden": false,
-            "active": "palette"
-          }
-        }
+            "tabs": [
+              "palette",
+              "info",
+              "UnitTestingErlangRed"
+            ]
+          },
+          "top": {
+            "active": "FlowHubDiff",
+            "height": 768,
+            "hidden": false,
+            "tabs": [
+              "explorer",
+              "FlowHubDiff"
+            ]
+          },
+          "width": 717
+        },
+        "tabs": [],
+        "v": 4
       }
-    }
-  },
-  "debug": {
-    "filter": "filterAll",
-    "filteredNodes": []
-  },
-  "menu-menu-item-sidebar": true
+    },
+    "debug": {
+      "filter": "filterAll",
+      "filteredNodes": []
+    },
+    "menu-menu-item-left-sidebar": true,
+    "menu-menu-item-right-sidebar": true,
+    "menu-menu-item-sidebar": true,
+    "telemetryEnabled": false
+  }
 }
