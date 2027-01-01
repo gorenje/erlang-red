@@ -574,7 +574,9 @@ RED.debug = (function() {
         // add the meta row tools container, even if there are no tools, so that the postProcessDebugMessage hook can add tools
         const tools = $('<span class="red-ui-debug-msg-tools button-group"></span>').appendTo(metaRow)
         // NOTE: relying on function error to have a "type" that all other msgs don't
-        if (o.hasOwnProperty("type") && (o.type === "function")) {
+        // NOTE2: In Erlang Red, the debug messages for function nodes are distinguished by level
+        // NOTE2: and don't all represent errors (e.g. message tracing debugs) so ignore his forcing error.
+        if (false && o.hasOwnProperty("type") && (o.type === "function")) {
             var errorLvlType = 'error';
             var errorLvl = 20;
             if (o.hasOwnProperty("level") && o.level === 30) {
