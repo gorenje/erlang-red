@@ -1,6 +1,6 @@
 {application, erlang_red, [
     {description, "Breadboard programming w/ Erlang inspired by Node-RED"},
-    {vsn, "0.5.4"},
+    {vsn, "0.6.0"},
     {registered, [erlang_red_sup]},
     {applications, [
         kernel,
