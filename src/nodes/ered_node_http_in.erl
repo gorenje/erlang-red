@@ -77,12 +77,15 @@ handle_msg(
             <<"req">> := #{
                 <<"body">> := Body,
                 <<"headers">> := #{
-                    <<"content-type">> := <<"application/json">>
+                    <<"content-type">> := ContType
                 }
             }
         } = Msg},
     #{<<"method">> := <<"post">>} = NodeDef
-) ->
+) when
+    ContType =:= <<"application/json">>;
+    ContType =:= <<"application/json; charset=utf-8">>
+->
     Msg2 =
         try
             Msg#{<<"payload">> => decode_json(Body)}
