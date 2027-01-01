@@ -246,8 +246,14 @@ remove_credentials([NodeDef | Rest], Store) ->
 
 %%
 compile_file_list() ->
-    {ok, MP} = re:compile("erlang-red-unittest/", [caseless]),
+    %% only flow files with this path are included. We ignore any files
+    %% at the toplevel, instead assume all tests live in their own sub-directory
+    %% which is the norm since the tests are grouped by the node type these
+    %% test.
+    {ok, MP} = re:compile("erlang-red-unittest/[^/]+/.+", [caseless]),
 
+    %% here all examples for all node packages are stored. The above RegExp
+    %% ensures that we only pick the unit test flows.
     TestFlowDir =
         filename:join(
             code:priv_dir(erlang_red),
