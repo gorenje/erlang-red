@@ -1,5 +1,7 @@
 -module(ered_msgtracer_helpers).
 
+-include("ered_nodes.hrl").
+
 -export([
     do_msgtrace_for_node/3,
     send_off_debug/2
@@ -44,7 +46,7 @@ send_off_debug(_Type, NodeDef, Msg) ->
 do_msgtrace_for_node(
   #{ <<"id">> := NodeId } = NodeDef,
   Pid,
-  #{ '_ws' := WsName } = _State
+  #{?GetWsName} = _State
 ) ->
     send_on_if_ws(WsName, {msgtracing, NodeId}),
     node_status(

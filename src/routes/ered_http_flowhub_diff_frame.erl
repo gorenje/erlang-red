@@ -64,7 +64,7 @@ handle_get_response(Req, State) ->
             {ok, {_StatusLine, _Headers, RespBody}} ->
                 RespBody;
             Res ->
-                io:format("Error catalogue: ~p~n", [Res]),
+                io:format("Error in ~p: ~p~n", [?MODULE, Res]),
                 <<"{ \"status\": \"error\", \"msg\": \"nope\" }">>
         end,
 
