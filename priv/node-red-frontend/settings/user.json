@@ -45,11 +45,11 @@
         "key": "ctrl-e"
       },
       "presenter-mode:align-link-to-destination": {
-        "key": "alt-a d",
+        "key": "alt-a s",
         "scope": "red-ui-workspace"
       },
       "presenter-mode:align-link-to-source": {
-        "key": "alt-a s",
+        "key": "alt-a d",
         "scope": "red-ui-workspace"
       },
       "presenter-mode:presenter-mode-next": {
