@@ -46,7 +46,7 @@ or [make start-docker-shell-raspberry](Makefile).
 
 The primary device should be on bus 1.
 
-The [Dockerfile.dev](Dockerfile.dev) has i2c-tools included and these in turn are required by circuits_i2c.
+The [Dockerfile.dev](dockerfiles/Dockerfile.dev) has i2c-tools included and these in turn are required by circuits_i2c.
 
 
 After that it's `make app-start-loop` inside the docker image to start the server.

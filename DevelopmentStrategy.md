@@ -138,9 +138,9 @@ In this case, these attributes mean the following:
 - `console false`: don't dump messages in the console window of the running server process
 - ... I won't continue!
 
-This functionality is partly implemented in [Erlang code](src/nodes/node_debug.erl). The same goes for the [inject node](src/nodes/node_inject.erl). Which also makes clear the naming convention of the code base: `node_<nodetype>.erl`.
+This functionality is partly implemented in [Erlang code](src/nodes/ered_node_debug.erl). The same goes for the [inject node](src/nodes/ered_node_inject.erl). Which also makes clear the naming convention of the code base: `node_<nodetype>.erl`.
 
-For nodes that aren't implemented in Erlang, there is the [noop](src/nodes/node_noop.erl) node.
+For nodes that aren't implemented in Erlang, there is the [noop](src/nodes/bookkeepers/ered_node_noop.erl) node.
 
 Note: I should also mention that the `wires` attribute can and will be an array of arrays, for example:
 
@@ -196,7 +196,7 @@ To do this, I added a "Create Test Case" button on the export panel from above:
 The process is then:
 
 - create a new flow tab, name it with something pertaining to what the test does
-- create the flow to test the functionality. For that, at least one inject node is required. The [unit-testing engine](src/servers/unittest_engine.erl) triggers all *active* inject nodes to start the test. This is done automagically.
+- create the flow to test the functionality. For that, at least one inject node is required. The [unit-testing engine](src/servers/ered_unittest_engine.erl) triggers all *active* inject nodes to start the test. This is done automagically.
 - add "Assert" nodes that ensure that certain parts of a flow are either reached or not reached. "Assert True" should be placed at points in the flow that will be reached, while "Assert False" should be added to spots that won't be reached during flow execution - regardless which inject is triggered in a flow test case.
 - once the test has been created, using the export panel (`{cmd|ctrl}-e`), click the 'Create Test Case' button. This will create a file in the [`priv/testflows`](priv/testflows) directory. If the test is modified, use the same button will overwrite the existing file. If this is undesirable, copy the flow to a new flows tab and create a new test case.
 - switch to the testing sidebar panel and refresh the test list. The new test will be shown there.
@@ -327,7 +327,7 @@ node_debug(NodeDef) ->
     nodes:enter_receivership(?MODULE, NodeDef, only_incoming).
 ```
 
-That's basically the [debug node in Erlang](https://github.com/gorenje/erlang-red/blob/main/src/nodes/node_debug.erl) but with extra comments :)
+That's basically the [debug node in Erlang](https://github.com/gorenje/erlang-red/blob/main/src/nodes/ered_node_debug.erl) but with extra comments :)
 
 New nodes have to be added to a lookup table [over here](https://github.com/gorenje/erlang-red/blob/b13bc798d2ad7bfbcd902069f178fe19ce66d27e/src/nodes.erl#L301-L323).
 
