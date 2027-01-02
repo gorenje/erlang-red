@@ -88,6 +88,8 @@ fly-io-enter:
 HUB_RELEASE := $(shell awk '/vsn/ && match($$0, /[0-9]+.[0-9]+.[0-9]+/) { printf substr($$0, RSTART, RLENGTH) }' src/erlang_red.app.src)
 hub-docker-build:
 	docker build -f dockerfiles/Dockerfile.hub -t gorenje/erlang-red:${HUB_RELEASE} .
+hub-docker-build-cashless:
+	docker build -f dockerfiles/Dockerfile.hub --no-cache -t gorenje/erlang-red:${HUB_RELEASE} .
 hub-docker-run: hub-docker-build
 	docker run -it -p 6060:8080 -t gorenje/erlang-red:${HUB_RELEASE}
 hub-docker-push: hub-docker-build
